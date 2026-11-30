@@ -130,6 +130,7 @@ jjr -R ~/src/app # review a repository elsewhere
 | `esc` | Clear the search; while a line range is open it cancels the range instead |
 | `s` | Select the changed line under the cursor |
 | `v` | Start a line range at the cursor: move to extend it, `s` or `space` selects its changed lines (or unselects them when all are selected), `esc` or `v` cancels |
+| `V` | Start a copy range at the cursor: move to extend it, `y` copies its lines to the clipboard (OSC 52), `esc` or `V` cancels; works on read-only revisions too |
 | `space` | Select the hunk under the cursor (in the file pane: the whole file); on a hunk selected in part it selects the rest, then unselects it |
 | `S` | Select every open hunk in the file; on a file selected in part it selects the rest, then unselects it |
 | `z` / `enter` | Fold or unfold the hunk under the cursor |

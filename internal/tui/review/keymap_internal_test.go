@@ -58,6 +58,8 @@ func TestReviewResolve_success(t *testing.T) {
 		"/ opens the search":                {msg: tea.KeyPressMsg{Code: '/', Text: "/"}, want: searchIntent},
 		"n goes to the next match":          {msg: tea.KeyPressMsg{Code: 'n', Text: "n"}, want: nextMatchIntent},
 		"N goes to the previous match":      {msg: tea.KeyPressMsg{Code: 'N', Text: "N"}, want: prevMatchIntent},
+		"V starts a copy range":             {msg: tea.KeyPressMsg{Code: 'V', Text: "V"}, want: copyRangeIntent},
+		"y copies the range":                {msg: tea.KeyPressMsg{Code: 'y', Text: "y"}, want: yankIntent},
 		"space selects the hunk":            {msg: tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}, want: selectHunkIntent},
 		"S selects the file":                {msg: tea.KeyPressMsg{Code: 'S', Text: "S"}, want: selectFileIntent},
 		"h scrolls the diff left":           {msg: tea.KeyPressMsg{Code: 'h', Text: "h"}, want: scrollLeftIntent},

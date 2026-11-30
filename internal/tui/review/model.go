@@ -75,6 +75,7 @@ type Model struct {
 	fileIdx     int
 	cursor      int
 	ranging     bool
+	copying     bool
 	anchor      int
 	diffTop     int
 	diffLeft    int

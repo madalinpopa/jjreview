@@ -26,6 +26,8 @@ const (
 
 	lineKeyStatus        = "%s selects a changed line; %s selects the hunk"
 	rangeStatus          = "selecting a range"
+	copyStatus           = "copying a range"
+	copyEmptyStatus      = "no lines to copy in the range"
 	fitsStatus           = "every line fits the pane"
 	rangeEmptyStatus     = "no changed lines to select in the range"
 	lineDoneStatus       = "line already committed"

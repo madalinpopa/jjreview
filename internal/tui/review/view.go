@@ -31,6 +31,9 @@ func (m Model) Overlay(env Env) string {
 }
 
 func (m Model) Status(env Env) string {
+	if m.ranging && m.copying {
+		return copyStatus
+	}
 	if m.ranging {
 		return rangeStatus
 	}

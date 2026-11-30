@@ -319,15 +319,14 @@ func TestDiffSearch_success(t *testing.T) {
 		assertMissing(t, view(m), "n N match")
 	})
 
-	t.Run("the help of a read-only revision offers only clearing the search", func(t *testing.T) {
+	t.Run("the help of a read-only revision offers copying a range but not selecting one", func(t *testing.T) {
 		src := newSource()
 		src.change.Immutable = true
 
 		got := view(press(t, start(t, src, nil, 120, 60), "?"))
 
-		assertContains(t, got, "esc")
-		assertContains(t, got, "clear the search")
-		assertMissing(t, got, "cancel the range")
+		assertContains(t, got, "clear the search / cancel the range", "copy a range of lines")
+		assertMissing(t, got, "select the line / a range of lines")
 	})
 
 	t.Run("the help lists the keys", func(t *testing.T) {

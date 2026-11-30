@@ -18,6 +18,8 @@ type keyMap struct {
 	selectLine  key.Binding
 	selectRange key.Binding
 	cancelRange key.Binding
+	copyRange   key.Binding
+	yank        key.Binding
 	selectHunk  key.Binding
 	selectFile  key.Binding
 	commit      key.Binding
@@ -60,6 +62,8 @@ func newKeyMap() keyMap {
 		selectLine:  key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "select the line")),
 		selectRange: key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "a range of lines")),
 		cancelRange: key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel the range")),
+		copyRange:   key.NewBinding(key.WithKeys("V"), key.WithHelp("V", "copy a range of lines")),
+		yank:        key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "copy the range to the clipboard")),
 		selectHunk:  key.NewBinding(key.WithKeys("space"), key.WithHelp("space", "select the hunk (the file in the file pane)")),
 		selectFile:  key.NewBinding(key.WithKeys("S"), key.WithHelp("S", "select every open hunk in the file")),
 		commit:      key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "commit the selection")),
@@ -86,6 +90,9 @@ func (m Model) Hints(c jj.Change) []ui.KeyHint {
 		return []ui.KeyHint{ui.Hint("search", q.submit), ui.Hint("cancel", q.cancel)}
 	}
 	move := ui.Hint("line", k.Down, k.Up)
+	if m.ranging && m.copying {
+		return []ui.KeyHint{move, ui.Hint("copy", k.yank), ui.Hint("cancel", k.cancelRange, k.copyRange)}
+	}
 	if m.ranging {
 		return []ui.KeyHint{move, ui.Hint("select range", k.selectLine, k.selectHunk), ui.Hint("cancel", k.cancelRange, k.selectRange)}
 	}
@@ -130,16 +137,15 @@ type HelpSection struct {
 func (m Model) Help(c jj.Change) ([]HelpSection, []ui.KeyHint) {
 	k := m.keys
 	var review []ui.KeyHint
-	dismiss := "clear the search"
 	if !c.Immutable {
-		dismiss += " / cancel the range"
 		review = []ui.KeyHint{ui.Hint(k.selectLine.Help().Desc+" / "+k.selectRange.Help().Desc, k.selectLine, k.selectRange), ui.Describe(k.selectHunk), ui.Describe(k.selectFile), ui.Describe(k.commit)}
 	}
 	review = append(review, ui.Describe(k.fold), ui.Describe(k.foldAll), ui.Describe(k.removed), ui.Describe(k.removedAll),
 		ui.Hint("scroll the diff left / right", k.scrollLeft, k.scrollRight),
 		ui.Describe(k.zoom),
+		ui.Hint(k.copyRange.Help().Desc+"; "+k.yank.Help().Desc, k.copyRange, k.yank),
 		ui.Hint(k.search.Help().Desc+"; next / previous match", k.search, k.nextMatch, k.prevMatch),
-		ui.Hint(dismiss, k.cancelRange))
+		ui.Hint("clear the search / cancel the range", k.cancelRange))
 	sections := []HelpSection{
 		{Title: "Navigation", Hints: []ui.KeyHint{
 			ui.Describe(k.switchPane),
@@ -181,6 +187,8 @@ func Bindings() map[string]key.Binding {
 		"selectLine":  k.selectLine,
 		"selectRange": k.selectRange,
 		"cancelRange": k.cancelRange,
+		"copyRange":   k.copyRange,
+		"yank":        k.yank,
 		"selectHunk":  k.selectHunk,
 		"selectFile":  k.selectFile,
 		"commit":      k.commit,
@@ -235,6 +243,8 @@ const (
 	searchIntent
 	nextMatchIntent
 	prevMatchIntent
+	copyRangeIntent
+	yankIntent
 )
 
 func (k keyMap) resolve(msg tea.KeyPressMsg) intent {
@@ -301,6 +311,10 @@ func (k keyMap) resolve(msg tea.KeyPressMsg) intent {
 		return nextMatchIntent
 	case key.Matches(msg, k.prevMatch):
 		return prevMatchIntent
+	case key.Matches(msg, k.copyRange):
+		return copyRangeIntent
+	case key.Matches(msg, k.yank):
+		return yankIntent
 	}
 	return noIntent
 }

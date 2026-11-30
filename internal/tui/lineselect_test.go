@@ -1,6 +1,7 @@
 package tui_test
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -707,5 +708,99 @@ func TestLineRange_failed(t *testing.T) {
 
 		assertContains(t, view(m), "no changed lines to select in the range", "nothing selected")
 		assertMissing(t, view(m), "select range")
+	})
+}
+
+func yanked(t *testing.T, m tui.Model) (tui.Model, string) {
+	t.Helper()
+	m, cmd := update(t, m, keyMsg("y"))
+	if cmd == nil {
+		t.Fatalf("y returned no command:\n%s", view(m))
+	}
+	return m, fmt.Sprint(cmd())
+}
+
+func TestCopyRange_success(t *testing.T) {
+	t.Run("V shows the copy range in the status and key bar", func(t *testing.T) {
+		got := view(press(t, onMain(t, newSource()), "V"))
+
+		assertContains(t, got, "copying a range", "y copy", "esc V cancel")
+	})
+
+	t.Run("y copies the code of the range to the clipboard", func(t *testing.T) {
+		m := press(t, onMain(t, newSource()), "V", "G")
+
+		m, got := yanked(t, m)
+
+		if want := "new line\nx\ny"; got != want {
+			t.Errorf("clipboard = %q, want %q", got, want)
+		}
+		assertContains(t, view(m), "copied 3 lines")
+		assertMissing(t, view(m), "copying a range")
+	})
+
+	t.Run("y copies the removed lines that are shown", func(t *testing.T) {
+		m := press(t, onMain(t, newSource()), "d", "[", "V", "j", "j", "j")
+
+		_, got := yanked(t, m)
+
+		if want := "keep\nold line\nnew line"; got != want {
+			t.Errorf("clipboard = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("copying works on a read-only revision and selects nothing", func(t *testing.T) {
+		src := newSource()
+		src.change.Immutable = true
+		m := press(t, start(t, src, nil, 120, 30), "tab", "j", "tab", "V", "G")
+
+		m, got := yanked(t, m)
+
+		if got == "" {
+			t.Error("clipboard is empty, want the range")
+		}
+		assertContains(t, view(m), "copied")
+	})
+
+	t.Run("s, space and S keep the copy range and select nothing", func(t *testing.T) {
+		for _, k := range []string{"s", "space", "S"} {
+			m := press(t, onMain(t, newSource()), "V", "G", k)
+
+			assertContains(t, view(m), "copying a range", "nothing selected")
+			if _, got := yanked(t, m); got != "new line\nx\ny" {
+				t.Errorf("clipboard after %s = %q, want %q", k, got, "new line\nx\ny")
+			}
+		}
+	})
+
+	t.Run("esc and V cancel the copy range", func(t *testing.T) {
+		for _, k := range []string{"esc", "V"} {
+			m := press(t, onMain(t, newSource()), "V", "G", k)
+
+			assertMissing(t, view(m), "copying a range")
+			if _, cmd := update(t, m, keyMsg("y")); cmd != nil {
+				t.Errorf("y after %s returned a command, want nothing to copy", k)
+			}
+		}
+	})
+}
+
+func TestCopyRange_failure(t *testing.T) {
+	t.Run("V in the file pane points to the diff pane", func(t *testing.T) {
+		got := view(press(t, loaded(t, newSource()), "tab", "V"))
+
+		assertContains(t, got, "V works in the diff pane; press tab")
+		assertMissing(t, got, "copying a range")
+	})
+
+	t.Run("a range of hunk headers copies nothing", func(t *testing.T) {
+		m := press(t, onMain(t, newSource()), "[", "V")
+
+		m, cmd := update(t, m, keyMsg("y"))
+
+		if cmd != nil {
+			t.Error("y returned a command, want nothing to copy")
+		}
+		assertContains(t, view(m), "no lines to copy in the range")
 	})
 }

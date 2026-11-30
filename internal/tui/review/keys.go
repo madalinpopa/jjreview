@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"iter"
 	"slices"
+	"strings"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -22,8 +23,8 @@ func (m *Model) Key(msg tea.KeyPressMsg, env Env) (tea.Cmd, Effect) {
 	}
 	intent := m.keys.resolve(msg)
 	if m.ranging {
-		if status, done := m.rangeKey(env, intent); done {
-			return nil, Effect{Status: status}
+		if cmd, status, done := m.rangeKey(env, intent); done {
+			return cmd, Effect{Status: status}
 		}
 	}
 	switch intent {
@@ -79,6 +80,8 @@ func (m *Model) Key(msg tea.KeyPressMsg, env Env) (tea.Cmd, Effect) {
 		return m.findNext(env, -1)
 	case dismissIntent:
 		m.clearSearch()
+	case copyRangeIntent:
+		return nil, Effect{Status: m.startCopy(env)}
 	default:
 		return nil, Effect{Status: m.hunkKey(env, intent)}
 	}
@@ -142,20 +145,59 @@ func (m *Model) startRange(env Env) string {
 	if m.cursor < 0 || m.cursor >= len(m.rows(env)) {
 		return ""
 	}
-	m.ranging, m.anchor = true, m.cursor
+	m.ranging, m.copying, m.anchor = true, false, m.cursor
 	return ""
 }
 
-func (m *Model) rangeKey(env Env, intent intent) (string, bool) {
+func (m *Model) startCopy(env Env) string {
+	if m.filesFocus {
+		return m.diffOnly(m.keys.copyRange)
+	}
+	if !m.ready(env) || m.cursor < 0 || m.cursor >= len(m.rows(env)) {
+		return ""
+	}
+	m.ranging, m.copying, m.anchor = true, true, m.cursor
+	return ""
+}
+
+func (m *Model) rangeKey(env Env, intent intent) (tea.Cmd, string, bool) {
 	switch intent {
 	case downIntent, upIntent, halfDownIntent, halfUpIntent, topIntent, bottomIntent, nextHunkIntent, prevHunkIntent, scrollLeftIntent, scrollRightIntent, zoomIntent:
-		return "", false
+		return nil, "", false
 	case selectLineIntent, selectHunkIntent:
+		if m.copying {
+			return nil, "", true
+		}
 		m.ranging = false
-		return m.selectRange(env), true
+		return nil, m.selectRange(env), true
+	case selectFileIntent:
+		if m.copying {
+			return nil, "", true
+		}
+	case yankIntent:
+		if m.copying {
+			m.ranging = false
+			cmd, status := m.yank(env)
+			return cmd, status, true
+		}
 	}
 	m.ranging = false
-	return "", intent == selectRangeIntent || intent == dismissIntent
+	return nil, "", intent == selectRangeIntent || intent == copyRangeIntent || intent == dismissIntent
+}
+
+func (m Model) yank(env Env) (tea.Cmd, string) {
+	rows := m.rows(env)
+	lo, hi := m.rangeBounds(len(rows))
+	var lines []string
+	for _, r := range rows[lo : hi+1] {
+		if r.kind == rowLine {
+			lines = append(lines, r.line.Text)
+		}
+	}
+	if len(lines) == 0 {
+		return nil, copyEmptyStatus
+	}
+	return tea.SetClipboard(strings.Join(lines, "\n")), fmt.Sprintf("copied %d %s", len(lines), ui.Plural(len(lines), "line"))
 }
 
 func (m Model) rangeBounds(n int) (lo, hi int) {
