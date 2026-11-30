@@ -80,6 +80,8 @@ type Model struct {
 	highlights  map[highlightKey]fileHighlight
 	fileIdx     int
 	cursor      int
+	keep        int
+	changeID    string
 	ranging     bool
 	copying     bool
 	anchor      int
@@ -111,6 +113,7 @@ func New(ctx context.Context, src Source, gen llm.Provider) Model {
 		contents:    map[contentKey]string{},
 		contentErrs: map[contentKey]error{},
 		highlights:  map[highlightKey]fileHighlight{},
+		keep:        -1,
 	}
 	m.treeWidth = m.measureTree(theme.Default())
 	return m
@@ -118,6 +121,12 @@ func New(ctx context.Context, src Source, gen llm.Provider) Model {
 
 func (m *Model) Load(files []diff.File, focus string, env Env) tea.Cmd {
 	prevFiles, prevReviews := m.files, m.reviews
+	prev, _ := m.currentFile()
+	prevCursor, prevChange := m.cursor, m.changeID
+	if m.keep >= 0 {
+		prevCursor = m.keep
+	}
+	m.changeID = env.Change.ChangeID
 	m.ranging = false
 	m.diffLeft = 0
 	m.hit = nil
@@ -135,8 +144,24 @@ func (m *Model) Load(files []diff.File, focus string, env Env) tea.Cmd {
 	clear(m.contents)
 	clear(m.contentErrs)
 	clear(m.highlights)
-	m.cursor = firstRow(m.rows(env))
+	m.keep = -1
+	if file, ok := m.currentFile(); ok && file.Path() == prev.Path() && m.changeID == prevChange {
+		m.keep = prevCursor
+	}
+	m.restoreCursor(env)
 	return m.requestContent(env)
+}
+
+func (m *Model) restoreCursor(env Env) {
+	rows := m.rows(env)
+	m.cursor = firstRow(rows)
+	if _, pending := m.uncached(env); pending {
+		return
+	}
+	if m.keep >= 0 && m.keep < len(rows) && rows[m.keep].kind != rowGap {
+		m.cursor = m.keep
+	}
+	m.keep = -1
 }
 
 func (m *Model) Reset() {
@@ -244,7 +269,7 @@ func (m *Model) applyContent(env Env, msg contentMsg) {
 	m.contents[msg.key] = msg.content
 	maps.DeleteFunc(m.highlights, func(k highlightKey, _ fileHighlight) bool { return k.full })
 	if file, ok := m.currentFile(); ok && m.full && contentKeyOf(env, file) == msg.key {
-		m.cursor = firstRow(m.rows(env))
+		m.restoreCursor(env)
 	}
 }
 

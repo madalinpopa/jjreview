@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/madalinpopa/jjreview/internal/diff"
+	"github.com/madalinpopa/jjreview/internal/jj"
+	"github.com/madalinpopa/jjreview/internal/theme"
 )
 
 func reviewFile() diff.File {
@@ -398,4 +400,46 @@ func TestStatsText_success(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLoadCursor_success(t *testing.T) {
+	t.Parallel()
+	lines := make([]diff.Line, 0, 6)
+	for i := range 6 {
+		lines = append(lines, diff.Line{Kind: diff.LineAdded, Text: "x", NewNo: i + 1})
+	}
+	files := []diff.File{{NewPath: "f.txt", Status: diff.StatusAdded, Hunks: []diff.Hunk{{NewStart: 1, NewLines: 6, Lines: lines}}}}
+	envFor := func(changeID string) Env {
+		env := Env{Loaded: true, Change: jj.Change{ChangeID: changeID, CommitID: changeID + "-commit"}}
+		env.Theme, env.Width, env.ListHeight = theme.Default(), 80, 20
+		return env
+	}
+
+	t.Run("keeps the cursor when the same change reloads", func(t *testing.T) {
+		t.Parallel()
+		m := New(t.Context(), nil, nil)
+		m.Load(files, "", envFor("a"))
+		m.moveCursor(envFor("a"), 4)
+		before := m.cursor
+
+		m.Load(files, "f.txt", envFor("a"))
+
+		if m.cursor != before {
+			t.Errorf("cursor = %d, want %d", m.cursor, before)
+		}
+	})
+
+	t.Run("starts at the first change of another change", func(t *testing.T) {
+		t.Parallel()
+		m := New(t.Context(), nil, nil)
+		m.Load(files, "", envFor("a"))
+		want := m.cursor
+		m.moveCursor(envFor("a"), 4)
+
+		m.Load(files, "", envFor("b"))
+
+		if m.cursor != want {
+			t.Errorf("cursor = %d, want %d", m.cursor, want)
+		}
+	})
 }
