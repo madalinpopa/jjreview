@@ -38,6 +38,12 @@ type Effect struct {
 	Reload      bool
 	Edit        bool
 	Committed   *Committed
+	Copied      *Copied
+}
+
+type Copied struct {
+	Path  string
+	Lines int
 }
 
 type Committed struct {

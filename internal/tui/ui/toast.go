@@ -64,6 +64,12 @@ func (t *Toast) Start(title, label string) (int, tea.Cmd) {
 	return t.seq, t.after(spinner.MiniDot.FPS, toastTickMsg{id: t.seq})
 }
 
+func (t *Toast) Show(title, label string, r ToastResult) tea.Cmd {
+	id, _ := t.Start(title, label)
+	cmd, _ := t.Finish(id, r)
+	return cmd
+}
+
 func (t *Toast) Finish(id int, r ToastResult) (tea.Cmd, bool) {
 	if id != t.seq || t.state != toastRunning {
 		return nil, false
@@ -200,4 +206,8 @@ func Printable(s string) string {
 		b.WriteRune(r)
 	}
 	return b.String()
+}
+
+func (t Toast) Running() bool {
+	return t.state == toastRunning
 }

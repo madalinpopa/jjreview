@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"os/exec"
 	"time"
 
@@ -320,6 +321,14 @@ func (m *Model) applyReview(cmd tea.Cmd, eff review.Effect) tea.Cmd {
 	}
 	if eff.Status != "" {
 		m.status = eff.Status
+	}
+	if c := eff.Copied; c != nil {
+		text := fmt.Sprintf("%d %s", c.Lines, ui.Plural(c.Lines, "line"))
+		if m.toast.Running() {
+			m.status = "copied " + text
+			return cmd
+		}
+		return tea.Batch(cmd, m.toast.Show("Copied to clipboard", c.Path, ui.ToastResult{Text: text}))
 	}
 	return cmd
 }

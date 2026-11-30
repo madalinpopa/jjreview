@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/madalinpopa/jjreview/internal/diff"
 	"github.com/madalinpopa/jjreview/internal/jj"
 	"github.com/madalinpopa/jjreview/internal/tui"
@@ -714,10 +716,24 @@ func TestLineRange_failed(t *testing.T) {
 func yanked(t *testing.T, m tui.Model) (tui.Model, string) {
 	t.Helper()
 	m, cmd := update(t, m, keyMsg("y"))
-	if cmd == nil {
-		t.Fatalf("y returned no command:\n%s", view(m))
+	queue := []tea.Cmd{cmd}
+	for len(queue) > 0 {
+		next := queue[0]
+		queue = queue[1:]
+		if next == nil {
+			continue
+		}
+		switch msg := next().(type) {
+		case tea.BatchMsg:
+			queue = append(queue, msg...)
+		default:
+			if fmt.Sprintf("%T", msg) == "tea.setClipboardMsg" {
+				return m, fmt.Sprint(msg)
+			}
+		}
 	}
-	return m, fmt.Sprint(cmd())
+	t.Fatalf("y set no clipboard:\n%s", view(m))
+	return m, ""
 }
 
 func TestCopyRange_success(t *testing.T) {
@@ -735,7 +751,7 @@ func TestCopyRange_success(t *testing.T) {
 		if want := "new line\nx\ny"; got != want {
 			t.Errorf("clipboard = %q, want %q", got, want)
 		}
-		assertContains(t, view(m), "copied 3 lines")
+		assertContains(t, view(m), "Copied to clipboard", "src/main.go", "3 lines")
 		assertMissing(t, view(m), "copying a range")
 	})
 
@@ -759,7 +775,7 @@ func TestCopyRange_success(t *testing.T) {
 		if got == "" {
 			t.Error("clipboard is empty, want the range")
 		}
-		assertContains(t, view(m), "copied")
+		assertContains(t, view(m), "Copied to clipboard")
 	})
 
 	t.Run("s, space and S keep the copy range and select nothing", func(t *testing.T) {

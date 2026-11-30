@@ -72,6 +72,38 @@ func TestToast_success(t *testing.T) {
 		}
 	})
 
+	t.Run("Running reports a command in progress", func(t *testing.T) {
+		t.Parallel()
+		toast := ui.NewToast((&fakeTimer{}).after)
+		idle := toast.Running()
+
+		id, _ := toast.Start("Fetch", "jj git fetch")
+		running := toast.Running()
+		toast.Finish(id, ui.ToastResult{Text: "done"})
+
+		if idle || !running || toast.Running() {
+			t.Errorf("Running() before, during and after = %v, %v, %v, want false, true, false", idle, running, toast.Running())
+		}
+	})
+
+	t.Run("Show displays a finished result that expires", func(t *testing.T) {
+		t.Parallel()
+		timer := &fakeTimer{}
+		toast := ui.NewToast(timer.after)
+
+		cmd := toast.Show("Copied to clipboard", "src/main.go", ui.ToastResult{Text: "3 lines"})
+
+		got := toastView(toast, 80)
+		for _, want := range []string{"✓ Copied to clipboard", "src/main.go", "3 lines"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("View() = %q, want it to contain %q", got, want)
+			}
+		}
+		if cmd == nil || timer.last(t).after != 3*time.Second {
+			t.Errorf("Show() armed %+v, want the expiry timer", timer.calls)
+		}
+	})
+
 	t.Run("advances the spinner on its tick and re-arms it", func(t *testing.T) {
 		t.Parallel()
 		timer := &fakeTimer{}

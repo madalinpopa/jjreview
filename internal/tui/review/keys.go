@@ -23,8 +23,8 @@ func (m *Model) Key(msg tea.KeyPressMsg, env Env) (tea.Cmd, Effect) {
 	}
 	intent := m.keys.resolve(msg)
 	if m.ranging {
-		if cmd, status, done := m.rangeKey(env, intent); done {
-			return cmd, Effect{Status: status}
+		if cmd, eff, done := m.rangeKey(env, intent); done {
+			return cmd, eff
 		}
 	}
 	switch intent {
@@ -164,32 +164,32 @@ func (m *Model) startCopy(env Env) string {
 	return ""
 }
 
-func (m *Model) rangeKey(env Env, intent intent) (tea.Cmd, string, bool) {
+func (m *Model) rangeKey(env Env, intent intent) (tea.Cmd, Effect, bool) {
 	switch intent {
 	case downIntent, upIntent, halfDownIntent, halfUpIntent, lineDownIntent, lineUpIntent, topIntent, bottomIntent, nextHunkIntent, prevHunkIntent, scrollLeftIntent, scrollRightIntent, zoomIntent:
-		return nil, "", false
+		return nil, Effect{}, false
 	case selectLineIntent, selectHunkIntent:
 		if m.copying {
-			return nil, "", true
+			return nil, Effect{}, true
 		}
 		m.ranging = false
-		return nil, m.selectRange(env), true
+		return nil, Effect{Status: m.selectRange(env)}, true
 	case selectFileIntent:
 		if m.copying {
-			return nil, "", true
+			return nil, Effect{}, true
 		}
 	case yankIntent:
 		if m.copying {
 			m.ranging = false
-			cmd, status := m.yank(env)
-			return cmd, status, true
+			cmd, eff := m.yank(env)
+			return cmd, eff, true
 		}
 	}
 	m.ranging = false
-	return nil, "", intent == selectRangeIntent || intent == copyRangeIntent || intent == dismissIntent
+	return nil, Effect{}, intent == selectRangeIntent || intent == copyRangeIntent || intent == dismissIntent
 }
 
-func (m Model) yank(env Env) (tea.Cmd, string) {
+func (m Model) yank(env Env) (tea.Cmd, Effect) {
 	rows := m.rows(env)
 	lo, hi := m.rangeBounds(len(rows))
 	var lines []string
@@ -199,9 +199,10 @@ func (m Model) yank(env Env) (tea.Cmd, string) {
 		}
 	}
 	if len(lines) == 0 {
-		return nil, copyEmptyStatus
+		return nil, Effect{Status: copyEmptyStatus}
 	}
-	return tea.SetClipboard(strings.Join(lines, "\n")), fmt.Sprintf("copied %d %s", len(lines), ui.Plural(len(lines), "line"))
+	file, _ := m.currentFile()
+	return tea.SetClipboard(strings.Join(lines, "\n")), Effect{Copied: &Copied{Path: file.Path(), Lines: len(lines)}}
 }
 
 func (m Model) rangeBounds(n int) (lo, hi int) {
