@@ -39,9 +39,9 @@ func (m *Model) Key(msg tea.KeyPressMsg, env Env) (tea.Cmd, Effect) {
 	case upIntent:
 		return m.move(env, -1), Effect{}
 	case halfDownIntent:
-		return m.page(env, halfPage(env)), Effect{}
+		m.page(env, halfPage(env))
 	case halfUpIntent:
-		return m.page(env, -halfPage(env)), Effect{}
+		m.page(env, -halfPage(env))
 	case topIntent:
 		if m.filesFocus {
 			return m.moveFile(env, -len(m.files)), Effect{}
@@ -293,17 +293,10 @@ func (m *Model) move(env Env, delta int) tea.Cmd {
 	return nil
 }
 
-func (m *Model) page(env Env, delta int) tea.Cmd {
-	if m.filesFocus {
-		before := m.currentTreeRow()
-		cmd := m.moveFile(env, delta)
-		m.listTop = max(m.listTop+m.currentTreeRow()-before, 0)
-		return cmd
-	}
+func (m *Model) page(env Env, delta int) {
 	before := m.cursor
 	m.moveCursor(env, delta)
 	m.diffTop = max(m.diffTop+m.cursor-before, 0)
-	return nil
 }
 
 func (m Model) extent(env Env) int {

@@ -761,7 +761,7 @@ func TestHelp_success(t *testing.T) {
 
 		got := view(m)
 
-		assertContains(t, got, "Keys", "^d ^u", "half page", "@", "working-copy revision", "S", "select every open hunk in the file",
+		assertContains(t, got, "Keys", "^d ^u", "scroll the diff half a page down / up", "@", "working-copy revision", "S", "select every open hunk in the file",
 			"Z", "fold all hunks", "R", "reload the change", "open in $EDITOR", "full file / changes only", "q", "quit")
 	})
 
@@ -913,23 +913,25 @@ func TestHalfPage_success(t *testing.T) {
 		}
 	})
 
-	t.Run("ctrl+d and ctrl+u move between files in the file pane", func(t *testing.T) {
-		src := newSource()
-		src.files = nil
-		for i := range 40 {
-			src.files = append(src.files, diff.File{NewPath: fmt.Sprintf("f%02d.txt", i), Status: diff.StatusAdded})
-		}
-		m := start(t, src, nil, 80, 24)
+	t.Run("ctrl+d and ctrl+u scroll the diff from the file pane", func(t *testing.T) {
+		m := start(t, bigSource(100), nil, 80, 24)
+		before := m.Cursor()
 
 		m = press(t, m, "tab", "ctrl+d")
-		down := m.CurrentFile()
+		down := m.Cursor()
 		m = press(t, m, "ctrl+u")
 
-		if down == "f00.txt" || down == "f01.txt" {
-			t.Errorf("CurrentFile() after ctrl+d = %q, want several files down", down)
+		if down <= before {
+			t.Errorf("Cursor() after ctrl+d in the file pane = %d, want below %d", down, before)
 		}
-		if got := m.CurrentFile(); got != "f00.txt" {
-			t.Errorf("CurrentFile() after ctrl+d ctrl+u = %q, want f00.txt", got)
+		if got := m.Cursor(); got != before {
+			t.Errorf("Cursor() after ctrl+d ctrl+u = %d, want %d", got, before)
+		}
+		if got := m.CurrentFile(); got != "big.txt" {
+			t.Errorf("CurrentFile() = %q, want big.txt", got)
+		}
+		if !m.FilesFocused() {
+			t.Error("FilesFocused() = false, want the file pane to keep the focus")
 		}
 	})
 }

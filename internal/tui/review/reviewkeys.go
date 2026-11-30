@@ -144,7 +144,7 @@ func (m Model) Help(c jj.Change) ([]HelpSection, []ui.KeyHint) {
 		{Title: "Navigation", Hints: []ui.KeyHint{
 			ui.Describe(k.switchPane),
 			ui.Hint("next / previous line or file", k.Down, k.Up),
-			ui.Hint("half page down / up", k.HalfDown, k.HalfUp),
+			ui.Hint("scroll the diff half a page down / up", k.HalfDown, k.HalfUp),
 			ui.Hint("first / last line or file", k.Top, k.Bottom),
 			ui.Hint("next / previous hunk", k.nextHunk, k.prevHunk),
 			ui.Hint("next / previous file", k.nextFile, k.prevFile),
