@@ -119,6 +119,7 @@ jjr -R ~/src/app # review a repository elsewhere
 | `tab` | Switch between the file pane and the diff pane |
 | `j` / `k` | Next / previous file in the file pane, next / previous line in the diff pane |
 | `ctrl+d` / `ctrl+u` (`pgdown` / `pgup`) | Scroll the diff half a page down / up, from either pane |
+| `ctrl+e` / `ctrl+y` | Scroll the diff a line down / up, from either pane; the cursor stays put until it reaches the edge |
 | `g` / `G` (`home` / `end`) | First / last file in the file pane, first / last line in the diff pane |
 | `]` / `[` | Next hunk / start of the current or previous hunk |
 | `J` / `K` | Next / previous file from either pane |

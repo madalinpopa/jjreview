@@ -10,6 +10,8 @@ import (
 type keyMap struct {
 	ui.NavKeys
 	switchPane  key.Binding
+	lineDown    key.Binding
+	lineUp      key.Binding
 	nextHunk    key.Binding
 	prevHunk    key.Binding
 	nextFile    key.Binding
@@ -54,6 +56,8 @@ func newKeyMap() keyMap {
 	return keyMap{
 		NavKeys:     ui.NewNavKeys("next line or file", "previous line or file", "first line or file", "last line or file"),
 		switchPane:  key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "switch pane")),
+		lineDown:    key.NewBinding(key.WithKeys("ctrl+e"), key.WithHelp("^e", "scroll the diff a line down")),
+		lineUp:      key.NewBinding(key.WithKeys("ctrl+y"), key.WithHelp("^y", "scroll the diff a line up")),
 		nextHunk:    key.NewBinding(key.WithKeys("]"), key.WithHelp("]", "next hunk")),
 		prevHunk:    key.NewBinding(key.WithKeys("["), key.WithHelp("[", "previous hunk")),
 		nextFile:    key.NewBinding(key.WithKeys("J"), key.WithHelp("J", "next file")),
@@ -150,7 +154,7 @@ func (m Model) Help(c jj.Change) ([]HelpSection, []ui.KeyHint) {
 		{Title: "Navigation", Hints: []ui.KeyHint{
 			ui.Describe(k.switchPane),
 			ui.Hint("next / previous line or file", k.Down, k.Up),
-			ui.Hint("scroll the diff half a page down / up", k.HalfDown, k.HalfUp),
+			ui.Hint("scroll the diff half a page / a line down / up", k.HalfDown, k.HalfUp, k.lineDown, k.lineUp),
 			ui.Hint("first / last line or file", k.Top, k.Bottom),
 			ui.Hint("next / previous hunk", k.nextHunk, k.prevHunk),
 			ui.Hint("next / previous file", k.nextFile, k.prevFile),
@@ -177,6 +181,8 @@ func Bindings() map[string]key.Binding {
 		"up":          k.Up,
 		"halfDown":    k.HalfDown,
 		"halfUp":      k.HalfUp,
+		"lineDown":    k.lineDown,
+		"lineUp":      k.lineUp,
 		"top":         k.Top,
 		"bottom":      k.Bottom,
 		"nextHunk":    k.nextHunk,
@@ -245,6 +251,8 @@ const (
 	prevMatchIntent
 	copyRangeIntent
 	yankIntent
+	lineDownIntent
+	lineUpIntent
 )
 
 func (k keyMap) resolve(msg tea.KeyPressMsg) intent {
@@ -259,6 +267,10 @@ func (k keyMap) resolve(msg tea.KeyPressMsg) intent {
 		return halfDownIntent
 	case key.Matches(msg, k.HalfUp):
 		return halfUpIntent
+	case key.Matches(msg, k.lineDown):
+		return lineDownIntent
+	case key.Matches(msg, k.lineUp):
+		return lineUpIntent
 	case key.Matches(msg, k.Top):
 		return topIntent
 	case key.Matches(msg, k.Bottom):

@@ -761,7 +761,7 @@ func TestHelp_success(t *testing.T) {
 
 		got := view(m)
 
-		assertContains(t, got, "Keys", "^d ^u", "scroll the diff half a page down / up", "@", "working-copy revision", "S", "select every open hunk in the file",
+		assertContains(t, got, "Keys", "^d ^u ^e ^y", "scroll the diff half a page / a line down / up", "@", "working-copy revision", "S", "select every open hunk in the file",
 			"Z", "fold all hunks", "R", "reload the change", "open in $EDITOR", "full file / changes only", "q", "quit")
 	})
 
@@ -933,6 +933,90 @@ func TestHalfPage_success(t *testing.T) {
 		if !m.FilesFocused() {
 			t.Error("FilesFocused() = false, want the file pane to keep the focus")
 		}
+	})
+}
+
+func TestLineScroll_success(t *testing.T) {
+	lineShown := func(m tui.Model, n int) bool {
+		return regexp.MustCompile(fmt.Sprintf(`\+ line %d\s*│`, n)).MatchString(view(m))
+	}
+
+	t.Run("ctrl+e scrolls the view a line and keeps the cursor", func(t *testing.T) {
+		m := start(t, bigSource(100), nil, 80, 24)
+		m = press(t, m, "j", "j", "j")
+		before := m.Cursor()
+
+		m = press(t, m, "ctrl+e", "ctrl+e")
+
+		if lineShown(m, 1) {
+			t.Error("View() after two ctrl+e still shows line 1, want it scrolled off")
+		}
+		if !lineShown(m, 2) {
+			t.Error("View() after two ctrl+e hides line 2, want two rows scrolled")
+		}
+		if got := m.Cursor(); got != before {
+			t.Errorf("Cursor() = %d, want %d", got, before)
+		}
+	})
+
+	t.Run("ctrl+e pushes the cursor off the top line", func(t *testing.T) {
+		m := start(t, bigSource(100), nil, 80, 24)
+		before := m.Cursor()
+
+		m = press(t, m, "ctrl+e", "ctrl+e")
+
+		if got := m.Cursor(); got != before+1 {
+			t.Errorf("Cursor() = %d, want %d", got, before+1)
+		}
+	})
+
+	t.Run("ctrl+y undoes ctrl+e", func(t *testing.T) {
+		m := start(t, bigSource(100), nil, 80, 24)
+
+		m = press(t, m, "ctrl+e", "ctrl+e", "ctrl+y", "ctrl+y")
+
+		if !lineShown(m, 1) {
+			t.Error("View() after ctrl+e ctrl+e ctrl+y ctrl+y hides line 1")
+		}
+	})
+
+	t.Run("ctrl+y pulls the cursor off the bottom line", func(t *testing.T) {
+		m := start(t, bigSource(100), nil, 80, 24)
+		m = press(t, m, "G")
+		before := m.Cursor()
+
+		m = press(t, m, "ctrl+y")
+
+		if got := m.Cursor(); got != before-1 {
+			t.Errorf("Cursor() = %d, want %d", got, before-1)
+		}
+	})
+
+	t.Run("ctrl+e stops at the end of the diff", func(t *testing.T) {
+		m := start(t, bigSource(100), nil, 80, 24)
+
+		m = press(t, m, slices.Repeat([]string{"ctrl+e"}, 200)...)
+
+		if !lineShown(m, 100) {
+			t.Error("View() after many ctrl+e hides the last line")
+		}
+	})
+
+	t.Run("ctrl+e scrolls the diff from the file pane", func(t *testing.T) {
+		m := start(t, bigSource(100), nil, 80, 24)
+
+		m = press(t, m, "tab", "ctrl+e", "ctrl+e")
+
+		if lineShown(m, 1) {
+			t.Error("View() after two ctrl+e in the file pane still shows line 1")
+		}
+		if !m.FilesFocused() {
+			t.Error("FilesFocused() = false, want the file pane to keep the focus")
+		}
+	})
+
+	t.Run("help lists ctrl+e and ctrl+y", func(t *testing.T) {
+		assertContains(t, view(press(t, start(t, newSource(), nil, 120, 50), "?")), "^d ^u ^e ^y", "a line down / up")
 	})
 }
 

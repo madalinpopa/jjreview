@@ -450,7 +450,7 @@ func keyMsg(k string) tea.KeyPressMsg {
 		return tea.KeyPressMsg{Code: tea.KeyEscape}
 	case "backspace":
 		return tea.KeyPressMsg{Code: tea.KeyBackspace}
-	case "ctrl+c", "ctrl+r", "ctrl+s", "ctrl+d", "ctrl+u", "ctrl+h", "ctrl+l":
+	case "ctrl+c", "ctrl+r", "ctrl+s", "ctrl+d", "ctrl+u", "ctrl+e", "ctrl+y", "ctrl+h", "ctrl+l":
 		return tea.KeyPressMsg{Code: rune(k[len(k)-1]), Mod: tea.ModCtrl}
 	case "ctrl+enter":
 		return tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModCtrl}

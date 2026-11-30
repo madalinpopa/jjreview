@@ -34,6 +34,8 @@ func TestReviewResolve_success(t *testing.T) {
 		"pgdown pages half down":            {msg: tea.KeyPressMsg{Code: tea.KeyPgDown}, want: halfDownIntent},
 		"ctrl+u pages half up":              {msg: tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}, want: halfUpIntent},
 		"pgup pages half up":                {msg: tea.KeyPressMsg{Code: tea.KeyPgUp}, want: halfUpIntent},
+		"ctrl+e scrolls a line down":        {msg: tea.KeyPressMsg{Code: 'e', Mod: tea.ModCtrl}, want: lineDownIntent},
+		"ctrl+y scrolls a line up":          {msg: tea.KeyPressMsg{Code: 'y', Mod: tea.ModCtrl}, want: lineUpIntent},
 		"g goes to the top":                 {msg: tea.KeyPressMsg{Code: 'g', Text: "g"}, want: topIntent},
 		"home goes to the top":              {msg: tea.KeyPressMsg{Code: tea.KeyHome}, want: topIntent},
 		"G goes to the bottom":              {msg: tea.KeyPressMsg{Code: 'G', Text: "G"}, want: bottomIntent},

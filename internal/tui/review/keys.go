@@ -43,6 +43,10 @@ func (m *Model) Key(msg tea.KeyPressMsg, env Env) (tea.Cmd, Effect) {
 		m.page(env, halfPage(env))
 	case halfUpIntent:
 		m.page(env, -halfPage(env))
+	case lineDownIntent:
+		m.scrollLines(env, 1)
+	case lineUpIntent:
+		m.scrollLines(env, -1)
 	case topIntent:
 		if m.filesFocus {
 			return m.moveFile(env, -len(m.files)), Effect{}
@@ -162,7 +166,7 @@ func (m *Model) startCopy(env Env) string {
 
 func (m *Model) rangeKey(env Env, intent intent) (tea.Cmd, string, bool) {
 	switch intent {
-	case downIntent, upIntent, halfDownIntent, halfUpIntent, topIntent, bottomIntent, nextHunkIntent, prevHunkIntent, scrollLeftIntent, scrollRightIntent, zoomIntent:
+	case downIntent, upIntent, halfDownIntent, halfUpIntent, lineDownIntent, lineUpIntent, topIntent, bottomIntent, nextHunkIntent, prevHunkIntent, scrollLeftIntent, scrollRightIntent, zoomIntent:
 		return nil, "", false
 	case selectLineIntent, selectHunkIntent:
 		if m.copying {
@@ -339,6 +343,18 @@ func (m *Model) page(env Env, delta int) {
 	before := m.cursor
 	m.moveCursor(env, delta)
 	m.diffTop = max(m.diffTop+m.cursor-before, 0)
+}
+
+func (m *Model) scrollLines(env Env, delta int) {
+	rows := m.rows(env)
+	height := m.diffHeight(env)
+	m.diffTop = min(max(m.diffTop+delta, 0), max(len(rows)-height, 0))
+	switch {
+	case m.cursor < m.diffTop:
+		m.moveCursor(env, m.diffTop-m.cursor)
+	case m.cursor >= m.diffTop+height:
+		m.moveCursor(env, m.diffTop+height-1-m.cursor)
+	}
 }
 
 func (m Model) extent(env Env) int {
