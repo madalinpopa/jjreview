@@ -51,6 +51,7 @@ type Model struct {
 	keys       globalKeyMap
 	loaded     bool
 	reloading  bool
+	changed    bool
 	outdated   bool
 	err        error
 	change     jj.Change
@@ -159,6 +160,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = m.applyLoad(msg)
 	case revisionMsg:
 		cmd = m.applyRevision(msg)
+	case FilesChangedMsg:
+		m.changed = true
 	case workingCopyMsg:
 		m.applyWorkingCopy(msg)
 	case rewrittenMsg:
@@ -186,6 +189,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			cmd = m.updateTabs(msg)
 		}
+	}
+	if m.changed {
+		cmd = tea.Batch(cmd, m.filesChanged())
 	}
 	m.relayout()
 	return m, cmd

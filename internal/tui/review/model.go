@@ -253,6 +253,10 @@ func (m Model) LineNote() string {
 	return m.lineNote()
 }
 
+func (m Model) Holding() bool {
+	return m.ranging || m.searching || m.modal != nil
+}
+
 func (m *Model) CancelRange() {
 	m.ranging = false
 }

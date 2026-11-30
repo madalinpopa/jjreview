@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"slices"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	anthropicoption "github.com/anthropics/anthropic-sdk-go/v2/option"
@@ -24,11 +25,15 @@ import (
 	"github.com/madalinpopa/jjreview/internal/splittool"
 	"github.com/madalinpopa/jjreview/internal/theme"
 	"github.com/madalinpopa/jjreview/internal/tui"
+	"github.com/madalinpopa/jjreview/internal/watch"
 )
 
 var version = "dev"
 
-const applySplitCommand = "apply-split"
+const (
+	applySplitCommand = "apply-split"
+	watchDelay        = 300 * time.Millisecond
+)
 
 var (
 	errUsage    = errors.New("usage: jjr apply-split SPEC LEFT RIGHT")
@@ -103,11 +108,35 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		}()
 	}
 
-	model := tui.New(ctx, jj.New(opts.repo, exe), gen, opts.rev).
+	client := jj.New(opts.repo, exe)
+	model := tui.New(ctx, client, gen, opts.rev).
 		WithTheme(cfg.Theme).
 		WithEditor(editorCommand(os.Getenv("VISUAL"), os.Getenv("EDITOR")))
-	_, err = tea.NewProgram(model, tea.WithContext(ctx), tea.WithOutput(stdout)).Run()
+	program := tea.NewProgram(model, tea.WithContext(ctx), tea.WithOutput(stdout))
+	watchCtx, stopWatch := context.WithCancel(ctx)
+	defer stopWatch()
+	if err := watchFiles(watchCtx, client, exe, program); err != nil {
+		fmt.Fprintln(os.Stderr, "jjr: warning: not watching files:", err)
+	}
+	_, err = program.Run()
 	return finishProgram(stdout, cfg.Theme.Mode, err)
+}
+
+func watchFiles(ctx context.Context, client jj.Client, exe string, p *tea.Program) error {
+	root, err := client.WorkspaceRoot(ctx)
+	if err != nil {
+		return err
+	}
+	w, err := watch.New(ctx, root, watchDelay, jj.New(root, exe).TrackedFiles)
+	if err != nil {
+		return err
+	}
+	go func() {
+		for range w.Changes() {
+			p.Send(tui.FilesChangedMsg{})
+		}
+	}()
+	return nil
 }
 
 func finishProgram(w io.Writer, mode theme.Mode, err error) error {

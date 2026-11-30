@@ -10,7 +10,10 @@ import (
 	"github.com/madalinpopa/jjreview/internal/jj"
 )
 
-const movedStatus = "working copy moved; press @ to review it"
+const (
+	movedStatus   = "working copy moved; press @ to review it"
+	changedStatus = "files changed; press R to reload"
+)
 
 type loadedMsg struct {
 	change jj.Change
@@ -42,6 +45,7 @@ func (m *Model) reload() tea.Cmd {
 		m.reloadPath = file.Path()
 	}
 	m.reloading = true
+	m.changed = false
 	m.markStale()
 	rev := m.rev
 	if m.target != "" {
@@ -84,4 +88,25 @@ func fetch(ctx context.Context, src Source, rev string) loadedMsg {
 		return loadedMsg{err: fmt.Errorf("find workspace root: %w", err)}
 	}
 	return loadedMsg{change: change, files: files, root: root}
+}
+
+type FilesChangedMsg struct{}
+
+func (m *Model) filesChanged() tea.Cmd {
+	if m.lock().Busy {
+		return nil
+	}
+	if m.err == nil && !m.change.WorkingCopy {
+		m.changed = false
+		return nil
+	}
+	if m.reloadHeld() {
+		return nil
+	}
+	m.changed = false
+	return m.reload()
+}
+
+func (m Model) reloadHeld() bool {
+	return m.view != reviewView || m.blocked || m.edit != editIdle || m.review.Holding() || m.review.Picked() > 0
 }

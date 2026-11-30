@@ -435,3 +435,17 @@ func subcommandLen(args []string) int {
 	}
 	return len(args)
 }
+
+func (c Client) TrackedFiles(ctx context.Context) ([]string, error) {
+	out, err := c.run(ctx, "file", "list")
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for line := range strings.SplitSeq(string(out), "\n") {
+		if line != "" {
+			files = append(files, line)
+		}
+	}
+	return files, nil
+}

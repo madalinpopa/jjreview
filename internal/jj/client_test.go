@@ -975,3 +975,33 @@ func TestSplit_failedAfterPublishingQuotedSpec(t *testing.T) {
 		t.Errorf("Split() error = %v, want %v", err, jj.ErrSplitIncomplete)
 	}
 }
+
+func TestTrackedFiles_success(t *testing.T) {
+	dir := newRepo(t)
+	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatalf("MkdirAll() error = %v", err)
+	}
+	writeFile(t, dir, "a.txt", "a\n")
+	writeFile(t, dir, filepath.Join("sub", "b.txt"), "b\n")
+
+	got, err := newClient(t, dir).TrackedFiles(t.Context())
+	if err != nil {
+		t.Fatalf("TrackedFiles() error = %v", err)
+	}
+
+	if want := []string{"a.txt", filepath.Join("sub", "b.txt")}; !slices.Equal(got, want) {
+		t.Errorf("TrackedFiles() = %q, want %q", got, want)
+	}
+}
+
+func TestTrackedFiles_failed(t *testing.T) {
+	if _, err := exec.LookPath("jj"); err != nil {
+		t.Skip("jj not found on PATH")
+	}
+
+	_, err := newClient(t, t.TempDir()).TrackedFiles(t.Context())
+
+	if err == nil {
+		t.Error("TrackedFiles() outside a repository error = nil, want an error")
+	}
+}

@@ -139,7 +139,7 @@ jjr -R ~/src/app # review a repository elsewhere
 | `d` | Show or hide the removed lines of the hunk under the cursor |
 | `D` | Show or hide the removed lines of every hunk in the file |
 | `c` | Commit the selection |
-| `R` | Reload the working copy to pick up edits made outside jjr |
+| `R` | Reload the working copy; jjr also reloads it on its own when tracked files change, unless lines are selected |
 | `e` | Edit the current file in `$VISUAL` / `$EDITOR` (default `vi`); working copy only |
 | `f` | Switch between changes only and the full file |
 | `x` | Dismiss the notification of a finished command |
@@ -277,6 +277,14 @@ keeps showing the original diff, so you can go on selecting from it; when
 reviewing the working copy, press `R` to load the diff of what is left. A
 rename or a mode change goes into the first commit that takes any line of the
 file.
+
+While you review the working copy, jjr watches the directories that hold
+tracked files and reloads the diff a moment after a file changes, keeping the
+current file and the cursor. New files in those directories show up too;
+ignored directories, `.jj` and `.git` are not watched. While lines are selected
+it keeps the selection and shows `files changed; press R to reload` until you
+reload or clear the selection; an open line range, search or commit dialog
+delays the reload until it closes.
 
 ## Configuration
 
