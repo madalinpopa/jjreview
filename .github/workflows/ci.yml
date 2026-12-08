@@ -54,17 +54,17 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            jj: 0.47.1
+            jj: 0.48.0
             target: x86_64-unknown-linux-musl
-            sha256: d4b657f622ee50929c8916466dfa3d6a6c17a0a32b50e7b2c793707ec9ebcad7
+            sha256: 8b9f6a597d9c06a6e12cc4462438ce0b19c8bf493344423f8d66a099601ffd2e
           - os: macos-latest
             jj: 0.47.0
             target: aarch64-apple-darwin
             sha256: 7fa4e94e1c92c08ca62b1156ae29df84da2aad99a56d42c56e2f05045022c981
           - os: macos-latest
-            jj: 0.47.1
+            jj: 0.48.0
             target: aarch64-apple-darwin
-            sha256: 50129b527f7cd6aef82aebd4bb2b670bb56766adc509ef3279c4327aa3592255
+            sha256: b07c08bb399066b4997322f368a2b55c0cac904e20027a2cd8ba0dbbcca65ede
     env:
       JJ_VERSION: ${{ matrix.jj }}
       JJ_TARGET: ${{ matrix.target }}
