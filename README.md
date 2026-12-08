@@ -224,8 +224,8 @@ Bookmark dialog:
 | `enter` / `ctrl+s` | Save the bookmark |
 | `esc` | Cancel |
 
-jj refuses to move a bookmark backwards or sideways; the dialog then shows the
-move and asks you to press `enter` again to confirm it.
+`jjr` does not move a bookmark backwards or sideways right away; the dialog
+shows the move and asks you to press `enter` again to confirm it.
 
 Operations tab:
 

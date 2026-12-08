@@ -297,8 +297,13 @@ func TestMoveBookmark_success(t *testing.T) {
 		dir := branchyRepo(t)
 		client := newClient(t, dir)
 
-		if _, err := client.MoveBookmark(t.Context(), "feat", []string{commitID(t, dir, "feat")}, commitID(t, dir, "@"), true); err != nil {
+		warnings, err := client.MoveBookmark(t.Context(), "feat", []string{commitID(t, dir, "feat")}, commitID(t, dir, "@"), true)
+		if err != nil {
 			t.Fatalf("MoveBookmark() error = %v", err)
+		}
+
+		if warnings != "" {
+			t.Errorf("MoveBookmark() warnings = %q, want none for an approved move", warnings)
 		}
 
 		if got, want := bookmarkTarget(t, client, "feat"), commitID(t, dir, "@"); got != want {
@@ -336,6 +341,20 @@ func TestMoveBookmark_success(t *testing.T) {
 		}
 	})
 
+	t.Run("moves a conflicted bookmark forward from one of its targets", func(t *testing.T) {
+		dir := conflictedRepo(t)
+		client := newClient(t, dir)
+		from := []string{commitID(t, dir, "@"), commitID(t, dir, "feat")}
+
+		if _, err := client.MoveBookmark(t.Context(), "main", from, commitID(t, dir, "@"), false); err != nil {
+			t.Fatalf("MoveBookmark() error = %v", err)
+		}
+
+		if got, want := bookmarkTarget(t, client, "main"), commitID(t, dir, "@"); got != want {
+			t.Errorf("MoveBookmark() target = %q, want %q", got, want)
+		}
+	})
+
 	t.Run("resolves a conflicted bookmark", func(t *testing.T) {
 		dir := conflictedRepo(t)
 		client := newClient(t, dir)
@@ -358,6 +377,21 @@ func TestMoveBookmark_failed(t *testing.T) {
 		want := commitID(t, dir, "feat")
 
 		_, err := client.MoveBookmark(t.Context(), "feat", []string{want}, commitID(t, dir, "@"), false)
+
+		if !errors.Is(err, jj.ErrBookmarkBackwards) {
+			t.Errorf("MoveBookmark() error = %v, want %v", err, jj.ErrBookmarkBackwards)
+		}
+		if got := bookmarkTarget(t, client, "feat"); got != want {
+			t.Errorf("MoveBookmark() target = %q, want unchanged %q", got, want)
+		}
+	})
+
+	t.Run("refuses to move a bookmark backwards", func(t *testing.T) {
+		dir := branchyRepo(t)
+		client := newClient(t, dir)
+		want := commitID(t, dir, "feat")
+
+		_, err := client.MoveBookmark(t.Context(), "feat", []string{want}, commitID(t, dir, "feat-"), false)
 
 		if !errors.Is(err, jj.ErrBookmarkBackwards) {
 			t.Errorf("MoveBookmark() error = %v, want %v", err, jj.ErrBookmarkBackwards)

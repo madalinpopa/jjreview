@@ -16,9 +16,8 @@ import (
 const bookmarkTemplate = `"{\"name\":" ++ json(name) ++ ",\"remote\":" ++ json(remote) ++ ",\"present\":" ++ json(present) ++ ",\"conflict\":" ++ json(conflict) ++ ",\"tracked\":" ++ json(tracked) ++ ",\"synced\":" ++ json(synced) ++ ",\"ahead\":" ++ if(remote && tracked, json(self.tracking_ahead_count().lower()), "0") ++ ",\"ahead_exact\":" ++ if(remote && tracked, json(self.tracking_ahead_count().exact()), "0") ++ ",\"behind\":" ++ if(remote && tracked, json(self.tracking_behind_count().lower()), "0") ++ ",\"behind_exact\":" ++ if(remote && tracked, json(self.tracking_behind_count().exact()), "0") ++ ",\"target\":" ++ if(normal_target, json(normal_target), "null") ++ ",\"added\":[" ++ if(conflict, added_targets.map(|c| if(c, json(c.commit_id()), "null")).join(",")) ++ "],\"removed\":[" ++ if(conflict, removed_targets.map(|c| if(c, json(c.commit_id()), "null")).join(",")) ++ "]}\n"`
 
 const (
-	gitRemote        = "git"
-	backwardsRefusal = "Refusing to move bookmark backwards or sideways"
-	nothingMoved     = "No bookmarks to update."
+	gitRemote    = "git"
+	nothingMoved = "No bookmarks to update."
 )
 
 var (
@@ -26,7 +25,7 @@ var (
 	ErrBookmarkChanged   = errors.New("bookmark no longer points to the expected target")
 )
 
-var progressLine = regexp.MustCompile(`^(Created|Moved|Deleted|Renamed|Forgot|Started tracking|Stopped tracking) \d+ (remote )?bookmarks|^No bookmarks to (update|delete)\.|^Nothing changed\.`)
+var progressLine = regexp.MustCompile(`^(Created|Moved|Deleted|Renamed|Forgot|Started tracking|Stopped tracking) \d+ (remote )?bookmarks|^No bookmarks to (update|delete)\.|^Nothing changed\.|^Warning: Moving bookmarks backwards or sideways: `)
 
 type Bookmark struct {
 	Name        string
@@ -139,14 +138,21 @@ func (c Client) MoveBookmark(ctx context.Context, name string, from []string, to
 	for i, id := range from {
 		sources[i] = CommitRevset(id)
 	}
-	args := []string{"bookmark", "move", "--from=" + strings.Join(sources, " | "), "--to=" + CommitRevset(to)}
+	source, target := strings.Join(sources, " | "), CommitRevset(to)
+	args := []string{"bookmark", "move", "--from=" + source, "--to=" + target}
 	if allowBackwards {
 		args = append(args, "--allow-backwards")
+	} else if len(from) > 0 {
+		out, err := c.run(ctx, "log", "--revisions=("+source+") & ::"+target, "--no-graph", "-T", `self.commit_id() ++ "\n"`)
+		if err != nil {
+			return "", err
+		}
+		if len(out) == 0 {
+			return "", fmt.Errorf("move bookmark %s: %w", name, ErrBookmarkBackwards)
+		}
 	}
 	_, stderr, err := c.output(ctx, append(args, "--", "exact:"+quote(name))...)
 	switch {
-	case err != nil && strings.Contains(err.Error(), backwardsRefusal):
-		return "", fmt.Errorf("%w: %w", ErrBookmarkBackwards, err)
 	case err != nil:
 		return "", err
 	case len(from) == 0 || slices.Contains(strings.Split(stderr, "\n"), nothingMoved):
@@ -180,10 +186,10 @@ func warnings(stderr string) string {
 	inWarning := false
 	for line := range strings.Lines(stderr) {
 		switch {
-		case strings.HasPrefix(line, "Warning:"):
-			inWarning = true
 		case progressLine.MatchString(line):
 			inWarning = false
+		case strings.HasPrefix(line, "Warning:"):
+			inWarning = true
 		}
 		if inWarning {
 			kept = append(kept, strings.TrimRight(line, "\n"))
