@@ -57,6 +57,23 @@ func TestPush_success(t *testing.T) {
 		}
 	})
 
+	t.Run("pushes when jj is configured to ask for confirmation", func(t *testing.T) {
+		dir, origin := remoteRepo(t)
+		runJJ(t, dir, "config", "set", "--repo", "git.confirm-before-push", "always")
+		runJJ(t, dir, "bookmark", "create", "feature", "-r", "@")
+		client := newClient(t, dir)
+		e := logEntry(t, client, "@")
+		e.Bookmarks = []string{"feature"}
+
+		if _, err := client.Push(t.Context(), e); err != nil {
+			t.Fatalf("Push() error = %v", err)
+		}
+
+		if remote := remoteTarget(t, origin, "feature"); remote != e.CommitID {
+			t.Errorf("origin feature = %q, want the pushed revision %q", remote, e.CommitID)
+		}
+	})
+
 	t.Run("groups the pushed bookmarks by remote", func(t *testing.T) {
 		dir, origin := remoteRepo(t)
 		mirror := newRepo(t)

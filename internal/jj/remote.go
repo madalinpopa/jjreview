@@ -18,7 +18,7 @@ func (c Client) Push(ctx context.Context, e LogEntry) ([]PushResult, error) {
 	if _, err := c.listed(ctx, e.CommitID, e.Bookmarks); err != nil {
 		return nil, fmt.Errorf("push %s: %w", e.CommitID, err)
 	}
-	args := []string{"git", "push"}
+	args := []string{"git", "push", "--config", "git.confirm-before-push=never"}
 	for _, b := range e.Bookmarks {
 		args = append(args, "--bookmark=exact:"+quote(b))
 	}
