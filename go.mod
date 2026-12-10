@@ -11,7 +11,7 @@ require (
 	github.com/charmbracelet/ultraviolet v0.0.0-20261125122737-8ed499892fb4
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/fsnotify/fsnotify v1.10.1
-	github.com/microsoft/copilot-sdk/go/v2 v2.0.4
+	github.com/microsoft/copilot-sdk/go/v2 v2.0.6
 	github.com/openai/openai-go/v3 v3.108.0
 	github.com/spf13/viper v1.21.0
 	golang.org/x/sys v0.50.0
