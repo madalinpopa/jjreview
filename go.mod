@@ -15,7 +15,7 @@ require (
 	github.com/openai/openai-go/v3 v3.108.0
 	github.com/spf13/viper v1.21.0
 	golang.org/x/sys v0.50.0
-	google.golang.org/genai v1.79.1
+	google.golang.org/genai v1.80.0
 )
 
 require (
