@@ -12,7 +12,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/microsoft/copilot-sdk/go/v2 v2.0.4
-	github.com/openai/openai-go/v3 v3.108.0
+	github.com/openai/openai-go/v3 v3.111.0
 	github.com/spf13/viper v1.21.0
 	golang.org/x/sys v0.50.0
 	google.golang.org/genai v1.79.1
