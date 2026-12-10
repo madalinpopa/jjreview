@@ -14,7 +14,7 @@ require (
 	github.com/microsoft/copilot-sdk/go/v2 v2.0.4
 	github.com/openai/openai-go/v3 v3.108.0
 	github.com/spf13/viper v1.21.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 	google.golang.org/genai v1.79.1
 )
 
