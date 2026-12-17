@@ -40,6 +40,8 @@ commit it.
   track their remotes.
 - **Operations tab**: browse `jj op log` and restore, undo or abandon
   operations.
+- **Workspaces**: press `W` to pick another workspace of the repository and
+  review its working copy, log, bookmarks and operations.
 - **Command notifications**: a corner notification shows each jj command while
   it runs and its result when it finishes.
 
@@ -142,11 +144,12 @@ jjr -R ~/src/app # review a repository elsewhere
 | `R` | Reload the working copy; jjr also reloads it on its own when tracked files change, unless lines are selected |
 | `e` | Edit the current file in `$VISUAL` / `$EDITOR` (default `vi`); working copy only |
 | `f` | Switch between changes only and the full file |
+| `W` | Switch to another workspace and review its working copy |
 | `x` | Dismiss the notification of a finished command |
 | `?` | Show all keys |
 | `q` | Quit |
 
-`q`, `@`, `R` and `e` drop the selection, so they ask you to press the key
+`q`, `W`, `@`, `R` and `e` drop the selection, so they ask you to press the key
 again first. `ctrl+c` quits immediately.
 
 Log tab:
@@ -180,6 +183,7 @@ included, contains it, ignoring case.
 | `esc` | Clear the search, or the selection |
 | `R` | Clear the selection and hide all files |
 | `ctrl+r` | Refresh the log |
+| `W` | Switch to another workspace and review its working copy |
 | `x` | Dismiss the notification of a finished command |
 | `?` | Show all keys |
 | `q` | Quit |
@@ -212,6 +216,7 @@ a minimum, such as `↑10+`. Conflicted bookmarks are marked too.
 | `e` | Rename the bookmark or move it to another revision; a conflicted bookmark has to be resolved with `jj bookmark set` first |
 | `d` | Delete the bookmark: a box shows it and its target, `y` deletes it and any other key cancels |
 | `R` | Refresh the bookmarks |
+| `W` | Switch to another workspace and review its working copy |
 | `x` | Dismiss the notification of a finished command |
 | `?` | Show all keys |
 | `q` | Quit |
@@ -251,6 +256,7 @@ current operation; snapshots and the root operation are dimmed.
 | `u` | Undo the operation by applying its inverse (`jj op revert`); `y` confirms |
 | `a` | Abandon the operation from the history (`jj op abandon`); the repo is unchanged; `y` confirms |
 | `R` | Refresh the operations |
+| `W` | Switch to another workspace and review its working copy |
 | `x` | Dismiss the notification of a finished command |
 | `?` | Show all keys |
 | `q` | Quit |
@@ -262,6 +268,17 @@ Commit dialog:
 | `ctrl+enter` / `ctrl+s` | Commit with the message |
 | `ctrl+r` | Generate a new message (only when a provider is configured) |
 | `esc` | Cancel |
+
+Workspace list:
+
+| Key | Action |
+|-----|--------|
+| `j` / `k` | Next / previous workspace |
+| `enter` | Switch to the workspace |
+| `esc` / `q` / `W` | Close the list |
+
+The top bar names the workspace (`name@`) when the repository has more than
+one.
 
 ### How committing works
 

@@ -20,19 +20,27 @@ func TestKeyScopes_noSharedKeys(t *testing.T) {
 		"help":          g.help,
 		"quit":          g.quit,
 		"dismiss":       g.dismiss,
+		"workspace":     g.workspace,
 	}
 	helpOverlay := map[string]key.Binding{
 		"closeHelp":  g.closeHelp,
 		"scrollDown": g.scrollDown,
 		"scrollUp":   g.scrollUp,
 	}
+	workspacePicker := map[string]key.Binding{
+		"closePicker": g.closePicker,
+		"scrollDown":  g.scrollDown,
+		"scrollUp":    g.scrollUp,
+		"open":        g.open,
+	}
 	reviewKeys := review.Bindings()
-	if got, want := reflect.TypeFor[globalKeyMap]().NumField(), len(global)+len(helpOverlay)+1; got != want {
+	if got, want := reflect.TypeFor[globalKeyMap]().NumField(), len(global)+len(helpOverlay)+2; got != want {
 		t.Fatalf("globalKeyMap has %d bindings, the scopes list %d; add the new binding to a scope", got, want)
 	}
 	tests := map[string][]map[string]key.Binding{
 		"global and review keys": {global, reviewKeys},
 		"help overlay keys":      {helpOverlay},
+		"workspace picker keys":  {workspacePicker},
 	}
 	for name, scope := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -64,6 +72,7 @@ func TestGlobalResolve_success(t *testing.T) {
 		"4 shows the operations tab": {msg: tea.KeyPressMsg{Code: '4', Text: "4"}, want: showOperationsIntent},
 		"? opens the help":           {msg: tea.KeyPressMsg{Code: '?', Text: "?"}, want: helpIntent},
 		"q quits":                    {msg: tea.KeyPressMsg{Code: 'q', Text: "q"}, want: quitIntent},
+		"W switches the workspace":   {msg: tea.KeyPressMsg{Code: 'W', Text: "W"}, want: workspaceIntent},
 		"other keys stay with views": {msg: tea.KeyPressMsg{Code: 'j', Text: "j"}, want: noGlobalIntent},
 	}
 	for name, tt := range tests {

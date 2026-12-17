@@ -75,6 +75,9 @@ type fakeSource struct {
 	opRuns          []string
 	opErr           error
 	afterOp         func()
+	root            string
+	workspaces      []jj.Workspace
+	workspacesErr   error
 }
 
 type squashCall struct {
@@ -245,7 +248,14 @@ func (s *fakeSource) Log(context.Context) ([]jj.LogLine, error) {
 }
 
 func (s *fakeSource) WorkspaceRoot(context.Context) (string, error) {
+	if s.root != "" {
+		return s.root, nil
+	}
 	return "/repo", nil
+}
+
+func (s *fakeSource) Workspaces(context.Context) ([]jj.Workspace, error) {
+	return s.workspaces, s.workspacesErr
 }
 
 func (s *fakeSource) Change(_ context.Context, rev string) (jj.Change, error) {

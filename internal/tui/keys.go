@@ -53,7 +53,7 @@ func (m *Model) confirmDrop(msg tea.KeyPressMsg, armed string) bool {
 }
 
 func (m Model) dropLabel(msg tea.KeyPressMsg) string {
-	for _, b := range slices.Concat([]key.Binding{m.keys.quit}, m.review.DropKeys(), []key.Binding{m.keys.open}) {
+	for _, b := range slices.Concat([]key.Binding{m.keys.quit, m.keys.workspace}, m.review.DropKeys(), []key.Binding{m.keys.open}) {
 		if key.Matches(msg, b) {
 			return b.Help().Key
 		}

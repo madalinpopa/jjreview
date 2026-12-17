@@ -25,7 +25,6 @@ import (
 	"github.com/madalinpopa/jjreview/internal/splittool"
 	"github.com/madalinpopa/jjreview/internal/theme"
 	"github.com/madalinpopa/jjreview/internal/tui"
-	"github.com/madalinpopa/jjreview/internal/watch"
 )
 
 var version = "dev"
@@ -109,34 +108,35 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 
 	client := jj.New(opts.repo, exe)
-	model := tui.New(ctx, client, gen, opts.rev).
-		WithTheme(cfg.Theme).
-		WithEditor(editorCommand(os.Getenv("VISUAL"), os.Getenv("EDITOR")))
-	program := tea.NewProgram(model, tea.WithContext(ctx), tea.WithOutput(stdout))
+	var program *tea.Program
 	watchCtx, stopWatch := context.WithCancel(ctx)
 	defer stopWatch()
-	if err := watchFiles(watchCtx, client, exe, program); err != nil {
+	files := &fileWatcher{
+		ctx: watchCtx,
+		list: func(root string) func(context.Context) ([]string, error) {
+			return client.At(root).TrackedFiles
+		},
+		send: func(msg tea.Msg) { program.Send(msg) },
+	}
+	open := func(root string) tui.Source { return client.At(root) }
+	model := tui.New(ctx, client, gen, opts.rev).
+		WithTheme(cfg.Theme).
+		WithEditor(editorCommand(os.Getenv("VISUAL"), os.Getenv("EDITOR"))).
+		WithWorkspaces(open, files.watch)
+	program = tea.NewProgram(model, tea.WithContext(ctx), tea.WithOutput(stdout))
+	if err := watchFiles(watchCtx, client, files); err != nil {
 		fmt.Fprintln(os.Stderr, "jjr: warning: not watching files:", err)
 	}
 	_, err = program.Run()
 	return finishProgram(stdout, cfg.Theme.Mode, err)
 }
 
-func watchFiles(ctx context.Context, client jj.Client, exe string, p *tea.Program) error {
+func watchFiles(ctx context.Context, client jj.Client, files *fileWatcher) error {
 	root, err := client.WorkspaceRoot(ctx)
 	if err != nil {
 		return err
 	}
-	w, err := watch.New(ctx, root, watchDelay, jj.New(root, exe).TrackedFiles)
-	if err != nil {
-		return err
-	}
-	go func() {
-		for range w.Changes() {
-			p.Send(tui.FilesChangedMsg{})
-		}
-	}()
-	return nil
+	return files.watch(root) //nolint:contextcheck
 }
 
 func finishProgram(w io.Writer, mode theme.Mode, err error) error {

@@ -26,7 +26,7 @@ func (m Model) overlayOpen() bool {
 	if t, ok := m.active(); ok && t.tab.OverlayOpen() {
 		return true
 	}
-	return m.review.ModalOpen() || m.bookmarks.OverlayOpen() || m.help
+	return m.review.ModalOpen() || m.bookmarks.OverlayOpen() || m.picker != nil || m.help
 }
 
 func (m Model) overlay() string {
@@ -35,6 +35,8 @@ func (m Model) overlay() string {
 		return m.review.Overlay(m.reviewEnv())
 	case m.bookmarks.OverlayOpen():
 		return m.bookmarks.Overlay(m.env(bookmarksView))
+	case m.picker != nil:
+		return m.pickerView()
 	case m.help:
 		return m.helpView()
 	}

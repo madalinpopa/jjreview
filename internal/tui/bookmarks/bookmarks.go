@@ -45,6 +45,10 @@ type Model struct {
 	notices  int
 }
 
+func (b *Model) SetSource(src Source) {
+	b.src = src
+}
+
 func New(ctx context.Context, src Source) Model {
 	return Model{ctx: ctx, src: src, keys: newKeyMap()}
 }

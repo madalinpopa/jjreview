@@ -135,6 +135,10 @@ type Model struct {
 	expanded map[string]bool
 }
 
+func (o *Model) SetSource(src Source) {
+	o.src = src
+}
+
 func New(ctx context.Context, src Source) Model {
 	return Model{ctx: ctx, src: src, keys: newKeyMap(), expanded: map[string]bool{}}
 }

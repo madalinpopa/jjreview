@@ -74,6 +74,10 @@ type Model struct {
 	review     review.Model
 	toast      ui.Toast
 	notice     noticeRef
+	open       func(root string) Source
+	watch      func(root string) error
+	workspaces []jj.Workspace
+	picker     *workspacePicker
 }
 
 func New(ctx context.Context, src Source, gen llm.Provider, rev string) Model {
@@ -114,7 +118,7 @@ func tickAfter(d time.Duration, msg tea.Msg) tea.Cmd {
 }
 
 func (m Model) Init() tea.Cmd {
-	cmds := []tea.Cmd{load(m.ctx, m.src, m.rev), func() tea.Msg { return queryBackgroundMsg{} }}
+	cmds := []tea.Cmd{load(m.ctx, m.src, m.rev), m.listWorkspaces(false), func() tea.Msg { return queryBackgroundMsg{} }}
 	if m.autoTheme() {
 		cmds = append(cmds, tea.Raw(ansi.SetModeLightDark))
 	}
@@ -158,6 +162,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.edit, m.status = editIdle, ""
 		}
 		cmd = m.applyLoad(msg)
+	case workspacesMsg, workspaceMsg, watchedMsg:
+		cmd = m.updateWorkspaces(msg)
 	case revisionMsg:
 		cmd = m.applyRevision(msg)
 	case FilesChangedMsg:
@@ -218,6 +224,8 @@ func (m *Model) keyPress(msg tea.KeyPressMsg) tea.Cmd {
 	case m.bookmarks.OverlayOpen():
 		cmd, eff := m.bookmarks.Key(msg, m.env(bookmarksView))
 		return m.applyEffect(bookmarksView, cmd, eff)
+	case m.picker != nil:
+		return m.pickerKey(msg)
 	case m.help:
 		m.helpKey(msg)
 		return nil

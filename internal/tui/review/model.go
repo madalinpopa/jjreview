@@ -174,6 +174,10 @@ func (m *Model) restoreCursor(env Env) {
 	m.keep = -1
 }
 
+func (m *Model) SetSource(src Source) {
+	m.src = src
+}
+
 func (m *Model) Reset() {
 	m.files, m.reviews = nil, nil
 	m.dir = ""

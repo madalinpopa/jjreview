@@ -85,7 +85,7 @@ func (m Model) topBar() string {
 		id = m.rev
 	}
 	gap := ui.Span(lipgloss.NewStyle(), " ")
-	revision := ui.Pill(p.Chip, p.ChipText, "@ "+ui.ShortID(id))
+	revision := ui.Pill(p.Chip, p.ChipText, m.workspaceName()+"@ "+ui.ShortID(id))
 	n := m.review.Picked()
 	var indicators, optional []ui.Seg
 	if m.change.Immutable {

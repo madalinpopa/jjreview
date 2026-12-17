@@ -20,6 +20,8 @@ type globalKeyMap struct {
 	scrollUp      key.Binding
 	open          key.Binding
 	dismiss       key.Binding
+	workspace     key.Binding
+	closePicker   key.Binding
 }
 
 func newGlobalKeyMap() globalKeyMap {
@@ -35,6 +37,8 @@ func newGlobalKeyMap() globalKeyMap {
 		scrollUp:      key.NewBinding(key.WithKeys("k", "up"), key.WithHelp("k", "scroll up")),
 		open:          key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "review the revision")),
 		dismiss:       key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "dismiss the notification")),
+		workspace:     key.NewBinding(key.WithKeys("W"), key.WithHelp("W", "switch workspace")),
+		closePicker:   key.NewBinding(key.WithKeys("esc", "q", "W"), key.WithHelp("esc", "close")),
 	}
 }
 
@@ -47,6 +51,7 @@ const (
 	showBookmarksIntent
 	showOperationsIntent
 	helpIntent
+	workspaceIntent
 	quitIntent
 )
 
@@ -62,6 +67,8 @@ func (k globalKeyMap) resolve(msg tea.KeyPressMsg) globalIntent {
 		return showOperationsIntent
 	case key.Matches(msg, k.help):
 		return helpIntent
+	case key.Matches(msg, k.workspace):
+		return workspaceIntent
 	case key.Matches(msg, k.quit):
 		return quitIntent
 	}
@@ -88,6 +95,13 @@ func (m *Model) globalKey(msg tea.KeyPressMsg, armed string) (tea.Cmd, bool) {
 	case helpIntent:
 		m.help = true
 		m.helpTop = 0
+	case workspaceIntent:
+		if m.open == nil {
+			return nil, false
+		}
+		if m.canLoad() && m.confirmDrop(msg, armed) {
+			return m.listWorkspaces(true), true
+		}
 	case quitIntent:
 		if m.confirmDrop(msg, armed) {
 			return m.quit(), true
@@ -137,6 +151,9 @@ func (m Model) helpSections() []helpSection {
 		views.hints = append(views.hints, ui.Describe(k))
 	}
 	other := []ui.KeyHint{ui.Describe(m.keys.dismiss), ui.Describe(m.keys.help), ui.Describe(m.keys.quit)}
+	if m.open != nil {
+		other = append([]ui.KeyHint{ui.Describe(m.keys.workspace)}, other...)
+	}
 	var own []helpSection
 	if t, ok := m.active(); ok {
 		own = []helpSection{{title: t.label, hints: t.tab.Help()}}

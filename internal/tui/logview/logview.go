@@ -216,6 +216,10 @@ const minDescription = 20
 
 const defaultWorkspace = "default"
 
+func (l *Model) SetSource(src Source) {
+	l.src = src
+}
+
 func New(ctx context.Context, src Source) Model {
 	return Model{ctx: ctx, src: src, keys: newKeyMap(), query: ui.NewSearchInput(), expanded: map[string]bool{}, files: map[string]fileList{}, marked: map[string]bool{}}
 }
