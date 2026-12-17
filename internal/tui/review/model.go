@@ -90,6 +90,8 @@ type Model struct {
 	overflow    int
 	listTop     int
 	treeWidth   int
+	collapsed   map[string]bool
+	dir         string
 	full        bool
 	zoomed      bool
 	filesFocus  bool
@@ -113,6 +115,7 @@ func New(ctx context.Context, src Source, gen llm.Provider) Model {
 		contents:    map[contentKey]string{},
 		contentErrs: map[contentKey]error{},
 		highlights:  map[highlightKey]fileHighlight{},
+		collapsed:   map[string]bool{},
 		keep:        -1,
 	}
 	m.treeWidth = m.measureTree(theme.Default())
@@ -125,6 +128,9 @@ func (m *Model) Load(files []diff.File, focus string, env Env) tea.Cmd {
 	prevCursor, prevChange := m.cursor, m.changeID
 	if m.keep >= 0 {
 		prevCursor = m.keep
+	}
+	if env.Change.ChangeID != prevChange {
+		clear(m.collapsed)
 	}
 	m.changeID = env.Change.ChangeID
 	m.ranging = false
@@ -141,6 +147,10 @@ func (m *Model) Load(files []diff.File, focus string, env Env) tea.Cmd {
 	}
 	m.treeWidth = m.measureTree(env.Theme)
 	m.fileIdx = max(slices.IndexFunc(m.files, func(f diff.File) bool { return f.Path() == focus }), 0)
+	if !m.hasDir(m.dir) {
+		m.dir = ""
+		m.reveal()
+	}
 	clear(m.contents)
 	clear(m.contentErrs)
 	clear(m.highlights)
@@ -166,6 +176,8 @@ func (m *Model) restoreCursor(env Env) {
 
 func (m *Model) Reset() {
 	m.files, m.reviews = nil, nil
+	m.dir = ""
+	clear(m.collapsed)
 }
 
 func (m *Model) ChangesOnly() {

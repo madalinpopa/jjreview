@@ -49,19 +49,28 @@ func (m *Model) Key(msg tea.KeyPressMsg, env Env) (tea.Cmd, Effect) {
 		m.scrollLines(env, -1)
 	case topIntent:
 		if m.filesFocus {
-			return m.moveFile(env, -len(m.files)), Effect{}
+			return m.moveTree(env, -len(m.treeRows())), Effect{}
 		}
 		m.cursor = firstRow(m.rows(env))
 	case bottomIntent:
+		if m.filesFocus {
+			return m.moveTree(env, len(m.treeRows())), Effect{}
+		}
 		return m.move(env, m.extent(env)), Effect{}
 	case nextHunkIntent:
 		m.jumpHunk(env, 1)
 	case prevHunkIntent:
 		m.jumpHunk(env, -1)
+	case foldIntent:
+		if m.filesFocus && m.dir != "" {
+			m.toggleDir()
+			return nil, Effect{}
+		}
+		return nil, Effect{Status: m.hunkKey(env, intent)}
 	case nextFileIntent:
-		return m.moveFile(env, 1), Effect{}
+		return m.jumpFile(env, 1), Effect{}
 	case prevFileIntent:
-		return m.moveFile(env, -1), Effect{}
+		return m.jumpFile(env, -1), Effect{}
 	case workingCopyIntent:
 		return nil, Effect{WorkingCopy: true}
 	case reloadIntent:
@@ -94,7 +103,7 @@ func (m *Model) Key(msg tea.KeyPressMsg, env Env) (tea.Cmd, Effect) {
 }
 
 func (m *Model) hunkKey(env Env, intent intent) string {
-	if !m.ready(env) {
+	if m.filesFocus && m.dir != "" || !m.ready(env) {
 		return ""
 	}
 	switch intent {
@@ -335,7 +344,7 @@ func (m Model) ready(env Env) bool {
 
 func (m *Model) move(env Env, delta int) tea.Cmd {
 	if m.filesFocus {
-		return m.moveFile(env, delta)
+		return m.moveTree(env, delta)
 	}
 	m.moveCursor(env, delta)
 	return nil
@@ -410,6 +419,8 @@ func (m *Model) moveFile(env Env, delta int) tea.Cmd {
 		return nil
 	}
 	m.fileIdx = next
+	m.dir = ""
+	m.reveal()
 	m.diffLeft = 0
 	m.keep = -1
 	m.ranging = false

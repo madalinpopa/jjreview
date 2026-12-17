@@ -71,7 +71,7 @@ func newKeyMap() keyMap {
 		selectHunk:  key.NewBinding(key.WithKeys("space"), key.WithHelp("space", "select the hunk (the file in the file pane)")),
 		selectFile:  key.NewBinding(key.WithKeys("S"), key.WithHelp("S", "select every open hunk in the file")),
 		commit:      key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "commit the selection")),
-		fold:        key.NewBinding(key.WithKeys("z", "enter"), key.WithHelp("z enter", "fold the hunk")),
+		fold:        key.NewBinding(key.WithKeys("z", "enter"), key.WithHelp("z enter", "fold the hunk (the folder in the file pane)")),
 		foldAll:     key.NewBinding(key.WithKeys("Z"), key.WithHelp("Z", "fold all hunks")),
 		removed:     key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "show removed lines of the hunk")),
 		removedAll:  key.NewBinding(key.WithKeys("D"), key.WithHelp("D", "show removed lines of all hunks")),
@@ -110,6 +110,9 @@ func (m Model) Hints(c jj.Change) []ui.KeyHint {
 			pick = ui.Hint("select", k.selectHunk)
 		}
 		hints = append(hints, pick, ui.Hint("commit", k.commit))
+	}
+	if m.filesFocus && m.dir != "" {
+		hints = append(hints, ui.Hint("folder", k.fold))
 	}
 	if m.filesFocus {
 		hints = append(hints, ui.Hint("diff", k.removedAll))

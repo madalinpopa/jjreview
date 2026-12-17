@@ -10,7 +10,10 @@ import (
 	"github.com/madalinpopa/jjreview/internal/tui/ui"
 )
 
-const maxListWidth = 60
+const (
+	minListWidth = 30
+	maxListWidth = 60
+)
 
 func (m Model) View(env Env) string {
 	if m.zoomed {
@@ -52,12 +55,12 @@ func (m Model) Status(env Env) string {
 }
 
 func (m Model) listWidth(width int) int {
-	return max(min(m.treeWidth+2, maxListWidth, (width-1)/2), 1)
+	return max(min(max(m.treeWidth+2, minListWidth), maxListWidth, (width-1)/2), 1)
 }
 
 func (m Model) measureTree(p theme.Theme) int {
 	w := ui.RowWidth(ui.CardHeader(p, "Files", m.filesValue(p, len(m.files))))
-	for _, r := range m.treeRows() {
+	for _, r := range m.allTreeRows() {
 		w = max(w, ui.RowWidth(m.treeSegs(p, r)))
 	}
 	return w
@@ -93,7 +96,7 @@ func (m Model) filesCard(env Env) string {
 
 func (m Model) treeLine(p theme.Theme, r treeRow, width int) string {
 	bg := p.Card
-	if !r.dir && r.file == m.fileIdx {
+	if m.onRow(r) {
 		bg = p.CursorBg
 	}
 	left, right := m.treeSegs(p, r)
@@ -102,11 +105,23 @@ func (m Model) treeLine(p theme.Theme, r treeRow, width int) string {
 
 func (m Model) treeSegs(p theme.Theme, r treeRow) ([]ui.Seg, []ui.Seg) {
 	if r.dir {
-		left := []ui.Seg{ui.Span(lipgloss.NewStyle(), strings.Repeat(" ", 1+r.depth*2)), ui.Span(ui.Fg(p.Muted), "▾ "), ui.Span(ui.Fg(p.DirName), ui.EscapePath(r.name))}
+		glyph, name, bar := "▾ ", ui.Fg(p.DirName), p.Card
+		if m.collapsed[r.path] {
+			glyph = "▸ "
+		}
+		if m.onRow(r) {
+			name, bar = name.Bold(true), p.Selection
+		}
+		left := []ui.Seg{
+			ui.Span(ui.Fg(bar), ui.BarGlyph(bar)),
+			ui.Span(lipgloss.NewStyle(), strings.Repeat(" ", r.depth*2)),
+			ui.Span(ui.Fg(p.Muted), glyph),
+			ui.Span(name, ui.EscapePath(r.name)),
+		}
 		return left, []ui.Seg{ui.Span(ui.Fg(p.Muted), fmt.Sprint(r.count)), ui.Span(lipgloss.NewStyle(), " ")}
 	}
 	name, bar := ui.Fg(p.Strong), p.Card
-	if r.file == m.fileIdx {
+	if m.onRow(r) {
 		name, bar = ui.Fg(p.Selection).Bold(true), p.Selection
 	}
 	st := m.reviews[r.file].state()
@@ -118,6 +133,13 @@ func (m Model) treeSegs(p theme.Theme, r treeRow) ([]ui.Seg, []ui.Seg) {
 		ui.Span(name, ui.EscapePath(r.name)),
 	}
 	return left, []ui.Seg{ui.Span(ui.Fg(p.Muted), m.fileSummary(r.file)), ui.Span(lipgloss.NewStyle(), " ")}
+}
+
+func (m Model) onRow(r treeRow) bool {
+	if r.dir {
+		return r.path == m.dir
+	}
+	return m.dir == "" && r.file == m.fileIdx
 }
 
 func glyphStyle(p theme.Theme, st fileState) lipgloss.Style {
