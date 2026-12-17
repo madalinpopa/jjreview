@@ -69,7 +69,7 @@ func TestCodeLine_numberWidth(t *testing.T) {
 			}}
 			m := Model{files: []diff.File{file}, reviews: []fileReview{newReview(file)}}
 			env := Env{Loaded: true}
-			env.Theme, env.Width, env.ListHeight = theme.Default(), 45, 10
+			env.Theme, env.Width, env.ListHeight = theme.Default(), 73, 10
 			inner := m.diffCardWidth(env.Width) - 2
 			rows := m.rows(env)
 			last := rows[len(rows)-1]

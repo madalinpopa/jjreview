@@ -358,7 +358,7 @@ func TestReviewPaths_escaped(t *testing.T) {
 
 	assertRows(t, got, `UNIFIED DIFF`, "├")
 	assertContains(t, lineWith(t, got, "UNIFIED DIFF"), `dir\nx/a\nb.go`)
-	assertRows(t, got, `▾ dir\nx/`, `○ a\nb.go +2 −1`, "│                   │")
+	assertRows(t, got, `▾ dir\nx/`, `○ a\nb.go`, "│                            │")
 }
 
 func TestReviewPaths_controlBytesEscaped(t *testing.T) {

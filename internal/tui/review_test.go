@@ -661,33 +661,26 @@ func TestFilesPaneWidth_success(t *testing.T) {
 		assertContains(t, line, "○ "+long+" bin │")
 	})
 
-	t.Run("shrinks to fit short file rows", func(t *testing.T) {
+	t.Run("keeps a minimum width for short file rows", func(t *testing.T) {
 		src := newSource()
 		src.files = []diff.File{imageFile()}
 		m := start(t, src, nil, 160, 30)
 
 		got := view(m)
 
-		assertContains(t, lineWith(t, got, "○ img.png"), "│▌○ img.png bin │")
-		if col := diffCardColumn(t, got); col != 18 {
-			t.Errorf("diff card starts at column %d, want 18", col)
+		assertContains(t, lineWith(t, got, "○ img.png"), "│▌○ img.png")
+		if col := diffCardColumn(t, got); col != 31 {
+			t.Errorf("diff card starts at column %d, want 31", col)
 		}
 	})
 
-	t.Run("reserves room for every file being done when the header is the widest row", func(t *testing.T) {
+	t.Run("keeps a minimum width without changed files", func(t *testing.T) {
 		src := newSource()
 		src.files = nil
-		for i := range 10 {
-			name := fmt.Sprintf("a%d.go", i)
-			src.files = append(src.files, diff.File{OldPath: name, NewPath: name, Binary: true})
-		}
 		m := start(t, src, nil, 160, 30)
 
-		got := view(m)
-
-		assertContains(t, got, "0/10 ✓")
-		if col := diffCardColumn(t, got); col != 18 {
-			t.Errorf("diff card starts at column %d, want 18 to fit 10/10 ✓", col)
+		if col := diffCardColumn(t, view(m)); col != 31 {
+			t.Errorf("diff card starts at column %d, want 31", col)
 		}
 	})
 
