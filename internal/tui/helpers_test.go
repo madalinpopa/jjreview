@@ -76,6 +76,8 @@ type fakeSource struct {
 	opRuns          []string
 	opErr           error
 	afterOp         func()
+	op              string
+	opCalls         int
 	root            string
 	workspaces      []jj.Workspace
 	workspacesErr   error
@@ -253,6 +255,15 @@ func (s *fakeSource) WorkspaceRoot(context.Context) (string, error) {
 		return s.root, nil
 	}
 	return "/repo", nil
+}
+
+func (s *fakeSource) CurrentOperation(context.Context) (string, error) {
+	s.opCalls++
+	return s.op, nil
+}
+
+func (s *fakeSource) SnapshotOperation(context.Context) (string, error) {
+	return s.op, nil
 }
 
 func (s *fakeSource) Workspaces(context.Context) ([]jj.Workspace, error) {

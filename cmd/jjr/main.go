@@ -111,7 +111,7 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	var program *tea.Program
 	watchCtx, stopWatch := context.WithCancel(ctx)
 	defer stopWatch()
-	files := &fileWatcher{
+	repo := &repoWatcher{
 		ctx: watchCtx,
 		list: func(root string) func(context.Context) ([]string, error) {
 			return client.At(root).TrackedFiles
@@ -122,21 +122,19 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	model := tui.New(ctx, client, gen, opts.rev).
 		WithTheme(cfg.Theme).
 		WithEditor(editorCommand(os.Getenv("VISUAL"), os.Getenv("EDITOR"))).
-		WithWorkspaces(open, files.watch)
+		WithWorkspaces(open, repo.watch)
 	program = tea.NewProgram(model, tea.WithContext(ctx), tea.WithOutput(stdout))
-	if err := watchFiles(watchCtx, client, files); err != nil {
-		fmt.Fprintln(os.Stderr, "jjr: warning: not watching files:", err)
-	}
+	go program.Send(watchRepo(watchCtx, client, repo))
 	_, err = program.Run()
 	return finishProgram(stdout, cfg.Theme.Mode, err)
 }
 
-func watchFiles(ctx context.Context, client jj.Client, files *fileWatcher) error {
+func watchRepo(ctx context.Context, client jj.Client, repo *repoWatcher) tui.WatchedMsg {
 	root, err := client.WorkspaceRoot(ctx)
 	if err != nil {
-		return err
+		return tui.WatchedMsg{Files: err, Operations: err}
 	}
-	return files.watch(root) //nolint:contextcheck
+	return repo.watch(root) //nolint:contextcheck
 }
 
 func finishProgram(w io.Writer, mode theme.Mode, err error) error {

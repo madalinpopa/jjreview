@@ -53,7 +53,7 @@ func (m Model) headTitle() string {
 
 func (m *Model) show(t tabEntry) tea.Cmd {
 	m.view = t.view
-	return t.tab.Show(m.env(t.view))
+	return m.observed(t.tab.Show(m.env(t.view)))
 }
 
 func (m *Model) markStale() {
@@ -63,6 +63,10 @@ func (m *Model) markStale() {
 }
 
 func (m *Model) invalidate() tea.Cmd {
+	return m.observed(m.refreshTabs())
+}
+
+func (m *Model) refreshTabs() tea.Cmd {
 	m.markStale()
 	if t, ok := m.active(); ok {
 		return t.tab.Load()

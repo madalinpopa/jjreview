@@ -16,6 +16,7 @@ type loadedMsg struct {
 	change jj.Change
 	files  []diff.File
 	root   string
+	op     string
 	moved  bool
 	err    error
 }
@@ -69,6 +70,16 @@ func (m *Model) applyWorkingCopy(msg workingCopyMsg) {
 }
 
 func fetch(ctx context.Context, src Source, rev string) loadedMsg {
+	op, err := src.SnapshotOperation(ctx)
+	if err != nil {
+		op = ""
+	}
+	msg := fetchChange(ctx, src, rev)
+	msg.op = op
+	return msg
+}
+
+func fetchChange(ctx context.Context, src Source, rev string) loadedMsg {
 	change, err := src.Change(ctx, rev)
 	if err != nil {
 		return loadedMsg{err: fmt.Errorf("load change %s: %w", rev, err), moved: errors.Is(err, jj.ErrNoRevision)}

@@ -302,6 +302,13 @@ current file, the cursor and the selection. New files in those directories show
 up too; ignored directories, `.jj` and `.git` are not watched. An open line
 range, search or commit dialog delays the reload until it closes.
 
+jjr also watches for jj operations made outside it, such as `jj new`,
+`jj describe` or `jj git fetch` in another terminal, and refreshes the log, the
+bookmarks, the operations and the reviewed change. When `@` moved to another
+change, the review stays where it is and asks you to press `@`. If jjr cannot
+watch the operations, it shows a warning and checks for new ones whenever the
+terminal gains focus.
+
 A reload keeps a line selected only when it is certain to be the same line: new
 and modified lines start unselected, and so does a selected line that can no
 longer be told apart from a copy of it. The status bar reports how many selected

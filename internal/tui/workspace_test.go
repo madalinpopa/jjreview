@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/madalinpopa/jjreview/internal/diff"
 	"github.com/madalinpopa/jjreview/internal/jj"
+	"github.com/madalinpopa/jjreview/internal/theme"
 	"github.com/madalinpopa/jjreview/internal/tui"
 )
 
@@ -17,7 +18,7 @@ type workspaceSetup struct {
 	feature  *fakeSource
 	opened   []string
 	watched  []string
-	watchErr error
+	watchErr tui.WatchedMsg
 }
 
 func newWorkspaceSetup() *workspaceSetup {
@@ -48,7 +49,7 @@ func (w *workspaceSetup) start(t *testing.T) tui.Model {
 		}
 		return w.main
 	}
-	watch := func(root string) error {
+	watch := func(root string) tui.WatchedMsg {
 		w.watched = append(w.watched, root)
 		return w.watchErr
 	}
@@ -241,9 +242,36 @@ func TestWorkspaces_failed(t *testing.T) {
 		}
 	})
 
+	t.Run("a failure to watch operations falls back to checking on focus", func(t *testing.T) {
+		w := newWorkspaceSetup()
+		w.watchErr.Operations = errors.New("no op_heads")
+		m := w.start(t).WithTheme(profiles(theme.ModeDark))
+		if m.View().ReportFocus {
+			t.Fatal("View().ReportFocus = true before the failure, want false")
+		}
+		m = press(t, m, "W", "j", "enter")
+		assertContains(t, view(m), "feature.txt", "not watching jj operations")
+		if !m.View().ReportFocus {
+			t.Error("View().ReportFocus = false, want focus reports")
+		}
+		w.feature.op = "op2"
+		w.feature.files = append(w.feature.files, diff.File{OldPath: "later.txt", NewPath: "later.txt", Binary: true})
+		w.feature.change.CommitID = "fcommit2"
+
+		m, cmd := update(t, m, tea.FocusMsg{})
+		m = run(t, m, cmd)
+
+		assertContains(t, view(m), "later.txt")
+		w.watchErr.Operations = nil
+		m = press(t, m, "W", "k", "enter")
+		if m.View().ReportFocus {
+			t.Error("View().ReportFocus = true after watching works again, want false")
+		}
+	})
+
 	t.Run("a failure to watch files still switches", func(t *testing.T) {
 		w := newWorkspaceSetup()
-		w.watchErr = errors.New("too many open files")
+		w.watchErr.Files = errors.New("too many open files")
 		m := w.start(t)
 
 		m = press(t, m, "W", "j", "enter")

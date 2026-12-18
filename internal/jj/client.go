@@ -113,7 +113,7 @@ func (c Client) Split(ctx context.Context, changeID, commitID, message string, f
 		return Change{}, Change{}, fmt.Errorf("split %q: encode tool arguments: %w", changeID, err)
 	}
 	editConfig := "merge-tools." + splitTool + ".edit-args=" + string(editArgs)
-	baseOp, err := c.headOperation(ctx)
+	baseOp, err := c.CurrentOperation(ctx)
 	if err != nil {
 		return Change{}, Change{}, fmt.Errorf("split %q: %w", changeID, err)
 	}
@@ -154,14 +154,6 @@ func (c Client) splitFailed(ctx context.Context, changeID string, original Chang
 		return Change{}, false, fmt.Errorf("split %q: %w: %w", changeID, ErrStaleRevision, splitErr)
 	}
 	return Change{}, false, splitErr
-}
-
-func (c Client) headOperation(ctx context.Context) (string, error) {
-	out, err := c.run(ctx, "operation", "log", "--ignore-working-copy", "--no-graph", "--limit=1", "--config", "ui.log-word-wrap=false", "-T", "id")
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(string(out)), nil
 }
 
 func (c Client) splitPublished(ctx context.Context, since, commitID, editConfig string) (bool, error) {

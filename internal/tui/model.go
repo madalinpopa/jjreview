@@ -52,6 +52,11 @@ type Model struct {
 	loaded     bool
 	reloading  bool
 	changed    bool
+	opsChanged bool
+	checkingOp bool
+	observing  int
+	seenOp     string
+	pollOps    bool
 	outdated   bool
 	err        error
 	change     jj.Change
@@ -74,7 +79,7 @@ type Model struct {
 	toast      ui.Toast
 	notice     noticeRef
 	open       func(root string) Source
-	watch      func(root string) error
+	watch      func(root string) WatchedMsg
 	workspaces []jj.Workspace
 	picker     *workspacePicker
 }
@@ -156,17 +161,20 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.autoTheme() {
 			cmd = m.requestBackground()
 		}
+		m.opsChanged = m.opsChanged || m.pollOps
 	case loadedMsg:
 		if m.edit == editReloading {
 			m.edit, m.status = editIdle, ""
 		}
 		cmd = m.applyLoad(msg)
-	case workspacesMsg, workspaceMsg, watchedMsg:
+	case workspacesMsg, workspaceMsg, WatchedMsg:
 		cmd = m.updateWorkspaces(msg)
 	case revisionMsg:
 		cmd = m.applyRevision(msg)
 	case FilesChangedMsg:
 		m.changed = true
+	case OperationsChangedMsg, observedMsg, operationMsg:
+		cmd = m.updateOperations(msg)
 	case workingCopyMsg:
 		m.applyWorkingCopy(msg)
 	case rewrittenMsg:
@@ -195,11 +203,19 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmd = m.updateTabs(msg)
 		}
 	}
+	cmd = m.followChanges(cmd)
+	m.relayout()
+	return m, cmd
+}
+
+func (m *Model) followChanges(cmd tea.Cmd) tea.Cmd {
 	if m.changed {
 		cmd = tea.Batch(cmd, m.filesChanged())
 	}
-	m.relayout()
-	return m, cmd
+	if m.opsChanged && !m.operationHeld() {
+		cmd = tea.Batch(cmd, m.checkOperation())
+	}
+	return cmd
 }
 
 func (m *Model) relayout() {
@@ -288,6 +304,7 @@ func (m *Model) setProfile(dark bool) {
 func (m *Model) applyLoad(msg loadedMsg) tea.Cmd {
 	m.loaded = true
 	m.reloading = false
+	m.loadedAt(msg.op)
 	if m.target != "" && msg.moved {
 		m.err = nil
 		m.change.WorkingCopy = false

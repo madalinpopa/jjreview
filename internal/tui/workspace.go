@@ -33,11 +33,12 @@ type workspaceMsg struct {
 	loaded loadedMsg
 }
 
-type watchedMsg struct {
-	err error
+type WatchedMsg struct {
+	Files      error
+	Operations error
 }
 
-func (m Model) WithWorkspaces(open func(root string) Source, watch func(root string) error) Model {
+func (m Model) WithWorkspaces(open func(root string) Source, watch func(root string) WatchedMsg) Model {
 	m.open, m.watch = open, watch
 	return m
 }
@@ -48,12 +49,24 @@ func (m *Model) updateWorkspaces(msg tea.Msg) tea.Cmd {
 		m.applyWorkspaces(msg)
 	case workspaceMsg:
 		return m.applyWorkspace(msg)
-	case watchedMsg:
-		if msg.err != nil {
-			m.status = "not watching files: " + msg.err.Error()
-		}
+	case WatchedMsg:
+		m.applyWatched(msg)
 	}
 	return nil
+}
+
+func (m *Model) applyWatched(msg WatchedMsg) {
+	m.pollOps = msg.Operations != nil
+	var failed []string
+	if msg.Files != nil {
+		failed = append(failed, "not watching files: "+msg.Files.Error())
+	}
+	if msg.Operations != nil {
+		failed = append(failed, "not watching jj operations, checking when the terminal gains focus: "+msg.Operations.Error())
+	}
+	if len(failed) > 0 {
+		m.status = joinStatus(failed...)
+	}
 }
 
 func (m *Model) listWorkspaces(pick bool) tea.Cmd {
@@ -158,7 +171,7 @@ func (m *Model) watchRoot(root string) tea.Cmd {
 		return nil
 	}
 	return func() tea.Msg {
-		return watchedMsg{err: watch(root)}
+		return watch(root)
 	}
 }
 

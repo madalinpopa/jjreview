@@ -25,7 +25,7 @@ func (m Model) View() tea.View {
 	}
 	v := tea.NewView(fit(content, m.width, m.height))
 	v.AltScreen = true
-	v.ReportFocus = m.autoTheme()
+	v.ReportFocus = m.autoTheme() || m.pollOps
 	return v
 }
 
