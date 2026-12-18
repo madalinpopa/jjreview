@@ -31,6 +31,17 @@ func TestDiscard_quit(t *testing.T) {
 		}
 	})
 
+	t.Run("q counts the hunks selected in other changes", func(t *testing.T) {
+		m := press(t, loaded(t, revisionSource()), "space")
+		m = press(t, m, reviewParent()...)
+
+		if quits(t, m, "q") {
+			t.Fatal("q quit with a hunk selected in another change, want a warning first")
+		}
+		assertContains(t, view(press(t, m, "q")), "press q again to drop 1 selected hunk (1 in other changes)")
+		assertContains(t, view(press(t, m, "space", "q")), "press q again to drop 2 selected hunks (1 in other changes)")
+	})
+
 	t.Run("another key cancels the pending quit", func(t *testing.T) {
 		m := press(t, loaded(t, newSource()), "space", "q", "j")
 
@@ -49,27 +60,16 @@ func TestDiscard_quit(t *testing.T) {
 }
 
 func TestDiscard_load(t *testing.T) {
-	for _, k := range []string{"@"} {
-		t.Run(k+" with selected hunks asks before loading", func(t *testing.T) {
-			src := revisionSource()
-			m := press(t, loaded(t, src), "space")
-			calls := len(src.changeRevs)
+	t.Run("@ leaves another revision at once and remembers its selected hunks", func(t *testing.T) {
+		src := revisionSource()
+		m := press(t, press(t, loaded(t, src), reviewParent()...), "space")
 
-			m = press(t, m, k)
+		m = press(t, m, "@")
 
-			if got := len(src.changeRevs); got != calls {
-				t.Fatalf("Change() calls = %d after one %s, want %d", got, k, calls)
-			}
-			assertContains(t, view(m), "press "+k+" again to drop 1 selected hunk", "1 hunk selected")
-
-			m = press(t, m, k)
-
-			if got := len(src.changeRevs); got != calls+1 {
-				t.Errorf("Change() calls = %d after two %s, want %d", got, k, calls+1)
-			}
-			assertContains(t, view(m), "nothing selected")
-		})
-	}
+		assertContains(t, view(m), "@ kxyzabcd", "nothing selected")
+		m = press(t, m, reviewParent()...)
+		assertContains(t, view(m), "@ pqrspare", "1 hunk selected")
+	})
 
 	t.Run("R keeps the selected hunks and loads at once", func(t *testing.T) {
 		src := revisionSource()

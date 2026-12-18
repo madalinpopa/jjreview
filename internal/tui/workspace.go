@@ -147,8 +147,7 @@ func (m *Model) applyWorkspace(msg workspaceMsg) tea.Cmd {
 	m.blocked, m.outdated, m.changed = false, false, false
 	m.armed = ""
 	m.view = reviewView
-	m.review.ChangesOnly()
-	m.review.Reset()
+	m.review.ChangesOnly(m.reviewEnv())
 	cmd := m.applyLoad(msg.loaded)
 	return tea.Batch(cmd, m.invalidate(), m.listWorkspaces(false), m.watchRoot(msg.loaded.root))
 }

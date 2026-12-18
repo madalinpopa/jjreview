@@ -147,10 +147,10 @@ func TestLoadPicks_sameParent(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			m := New(t.Context(), nil, nil)
-			m.Load(parsed(t, tt.before), "", carryEnv("a", "p"))
+			m.Load(parsed(t, tt.before), carryEnv("a", "p"))
 			pickWhere(&m, tt.pick...)
 
-			_, status := m.Load(parsed(t, tt.after), "", carryEnv("a", "p"))
+			_, status := m.Load(parsed(t, tt.after), carryEnv("a", "p"))
 
 			if got := pickedText(m); got != tt.want || status != tt.status {
 				t.Errorf("after Load() picks = %q, status %q, want %q, %q", got, status, tt.want, tt.status)
@@ -193,10 +193,10 @@ func TestLoadPicks_parentChanged(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			m := New(t.Context(), nil, nil)
-			m.Load(parsed(t, tt.before), "", carryEnv("a", "p"))
+			m.Load(parsed(t, tt.before), carryEnv("a", "p"))
 			pickWhere(&m, "b", "B")
 
-			_, status := m.Load(parsed(t, tt.after), "", carryEnv("a", "q"))
+			_, status := m.Load(parsed(t, tt.after), carryEnv("a", "q"))
 
 			if got := pickedText(m); got != tt.want || status != tt.status {
 				t.Errorf("after Load() picks = %q, status %q, want %q, %q", got, status, tt.want, tt.status)
@@ -243,10 +243,10 @@ func TestLoadPicks_wholeFile(t *testing.T) {
 			t.Parallel()
 			for _, parent := range []string{"p", "q"} {
 				m := New(t.Context(), nil, nil)
-				m.Load(parsed(t, tt.before), "", carryEnv("a", "p"))
+				m.Load(parsed(t, tt.before), carryEnv("a", "p"))
 				pickWhere(&m)
 
-				_, status := m.Load(parsed(t, tt.after), "", carryEnv("a", parent))
+				_, status := m.Load(parsed(t, tt.after), carryEnv("a", parent))
 
 				if got := pickedText(m); got != tt.want || status != tt.status {
 					t.Errorf("after Load() on parent %s picks = %q, status %q, want %q, %q", parent, got, status, tt.want, tt.status)
@@ -270,13 +270,13 @@ func TestLoadCursor_followsLine(t *testing.T) {
 			t.Parallel()
 			env := carryEnv("a", "p")
 			m := New(t.Context(), nil, nil)
-			m.Load(parsed(t, before), "", env)
+			m.Load(parsed(t, before), env)
 			m.moveCursor(env, 4)
 			if got := m.rows(env)[m.cursor].line; got.Text != "y" {
 				t.Fatalf("cursor on %+v before Load(), want y", got)
 			}
 
-			m.Load(parsed(t, after), "f", env)
+			m.Load(parsed(t, after), env)
 
 			got := m.rows(env)[m.cursor].line
 			if got.Text != "y" || got.NewNo < 10 {

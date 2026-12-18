@@ -194,7 +194,7 @@ func (m *Model) applyCommitted(env Env, msg committedMsg) Effect {
 		return Effect{}
 	}
 	id := ui.ShortID(msg.selected.ChangeID)
-	m.Unpick(env)
+	m.unpick(env)
 	m.closeModal()
 	eff := Effect{Committed: &Committed{Selected: msg.selected, Rest: msg.rest, Incomplete: incomplete}}
 	if incomplete {

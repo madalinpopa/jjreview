@@ -25,7 +25,7 @@ func TestFilesPane_minimumWidth(t *testing.T) {
 	t.Parallel()
 	e := env(change())
 	m := review.New(t.Context(), &fakeSource{}, nil)
-	m.Load(nil, "", e)
+	m.Load(nil, e)
 
 	first, _, _ := strings.Cut(ansi.Strip(m.View(e)), "\n")
 	files, _, _ := strings.Cut(first, " ╭")
@@ -109,7 +109,7 @@ func TestFolderCollapse_success(t *testing.T) {
 		m.Key(press("k"), e)
 		m.Key(press("enter"), e)
 
-		m.Load(files(), "b/x.go", e)
+		m.Load(files(), e)
 
 		if got := filesPane(t, m, e); !strings.Contains(got, "▸ b/") {
 			t.Errorf("files pane after reload = \n%s\nwant ▸ b/", got)
@@ -135,7 +135,7 @@ func TestFolderBottom_success(t *testing.T) {
 	t.Parallel()
 	e := env(change())
 	m := review.New(t.Context(), &fakeSource{}, nil)
-	m.Load([]diff.File{file("a/b/c/x.go", hunk(1, "x")), file("d/e/f/y.go", hunk(1, "y"))}, "", e)
+	m.Load([]diff.File{file("a/b/c/x.go", hunk(1, "x")), file("d/e/f/y.go", hunk(1, "y"))}, e)
 	m.Key(press("tab"), e)
 	m.Key(press("g"), e)
 
@@ -167,7 +167,7 @@ func TestFolderFileJump_success(t *testing.T) {
 		t.Parallel()
 		e := env(change())
 		m := review.New(t.Context(), &fakeSource{}, nil)
-		m.Load([]diff.File{file("a/x.go", hunk(1, "x")), file("b/y.go", hunk(1, "y"))}, "a/x.go", e)
+		m.Load([]diff.File{file("a/x.go", hunk(1, "x")), file("b/y.go", hunk(1, "y"))}, e)
 		m.Key(press("tab"), e)
 		m.Key(press("j"), e)
 

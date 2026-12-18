@@ -409,8 +409,7 @@ func (l *Model) MarkStale() {
 func (l *Model) Update(msg tea.Msg, env tab.Env) (tea.Cmd, tab.Effect, bool) {
 	switch msg := msg.(type) {
 	case loadedMsg:
-		cmd, eff := l.applyList(msg, env)
-		return cmd, eff, true
+		return l.applyList(msg, env), tab.Effect{}, true
 	case filesMsg:
 		l.files[msg.commitID] = fileList{files: msg.files, err: msg.err, loaded: true}
 		return nil, tab.Effect{}, true
@@ -421,10 +420,10 @@ func (l *Model) Update(msg tea.Msg, env tab.Env) (tea.Cmd, tab.Effect, bool) {
 	return nil, tab.Effect{}, false
 }
 
-func (l *Model) applyList(msg loadedMsg, env tab.Env) (tea.Cmd, tab.Effect) {
+func (l *Model) applyList(msg loadedMsg, env tab.Env) tea.Cmd {
 	before := l.selectedCommit()
 	if !l.list.Finish(msg.seq, msg.err) {
-		return nil, tab.Effect{}
+		return nil
 	}
 	if msg.err != nil {
 		l.lines = nil
@@ -447,11 +446,10 @@ func (l *Model) applyList(msg loadedMsg, env tab.Env) (tea.Cmd, tab.Effect) {
 	default:
 		l.focus(env.Head.CommitID)
 	}
-	eff := tab.Effect{Retarget: env.Active && l.selectedCommit() != before}
 	if l.list.Stale() && env.Active {
-		return l.Load(), eff
+		return l.Load()
 	}
-	return nil, eff
+	return nil
 }
 
 func (l Model) Ignores(msg tea.KeyPressMsg, env tab.Env) bool {
@@ -518,7 +516,7 @@ func (l *Model) browseKey(in intent, env tab.Env) (tea.Cmd, tab.Effect) {
 		return nil, l.startSquash(env)
 	case openIntent:
 		if e := l.selected(); e != nil {
-			return nil, tab.Effect{Open: e.CommitID, KeepArmed: true}
+			return nil, tab.Effect{Open: e.CommitID}
 		}
 	case expandIntent:
 		return l.expandFiles(), tab.Effect{}
@@ -604,6 +602,14 @@ func (l Model) squashed(commitID string) bool {
 	return slices.ContainsFunc(l.squashing, func(e jj.LogEntry) bool { return e.CommitID == commitID })
 }
 
+func (l Model) squashedPicks(env tab.Env) int {
+	n := 0
+	for _, e := range l.squashing {
+		n += env.Picked[e.ChangeID]
+	}
+	return n
+}
+
 func (l *Model) startSquash(env tab.Env) tab.Effect {
 	from := l.marks()
 	if len(from) == 0 {
@@ -652,9 +658,9 @@ func (l *Model) squashKey(in intent, env tab.Env) tab.Effect {
 			if fx, held := blocked(env); held {
 				return fx
 			}
-			if env.Dropped > 0 && !armed {
+			if n := l.squashedPicks(env); n > 0 && !armed {
 				l.dropArmed = true
-				return tab.Effect{Status: tab.DropPrompt(l.keys.confirm.Help().Key, env.Dropped)}
+				return tab.Effect{Status: tab.DropPrompt(l.keys.confirm.Help().Key, n)}
 			}
 			from := l.squashing
 			l.squashing = nil
@@ -695,7 +701,7 @@ func (l Model) abandon(e jj.LogEntry) tab.Effect {
 	id := ui.ShortID(e.ChangeID)
 	retry := "bookmarks changed; press " + l.keys.abandon.Help().Key + " to review the abandon again"
 	src := l.src
-	return tab.Effect{Rewrite: new(tab.Rewrite{Title: "Abandon " + id, CommandLabel: "jj abandon -r " + id, Run: func(ctx context.Context, head tab.Head) (tab.Result, error) {
+	return tab.Effect{Rewrite: new(tab.Rewrite{Title: "Abandon " + id, CommandLabel: "jj abandon -r " + id, Drops: []string{e.ChangeID}, Run: func(ctx context.Context, head tab.Head) (tab.Result, error) {
 		workingCopy, err := src.Abandon(ctx, e.CommitID, e.Bookmarks)
 		switch {
 		case errors.Is(err, jj.ErrBookmarksChanged):
@@ -713,16 +719,16 @@ func (l Model) squash(from []jj.LogEntry, into jj.LogEntry) tab.Effect {
 		done = fmt.Sprintf("squashed %d revisions", n)
 	}
 	target := ui.ShortID(into.ChangeID)
-	sources := make([]string, len(from))
+	sources, drops := make([]string, len(from)), make([]string, len(from))
 	for i, e := range from {
-		sources[i] = ui.ShortID(e.ChangeID)
+		sources[i], drops[i] = ui.ShortID(e.ChangeID), e.ChangeID
 	}
 	revset := strings.Join(sources, "|")
 	if len(from) > 1 {
 		revset = "'" + revset + "'"
 	}
 	src := l.src
-	return tab.Effect{Rewrite: new(tab.Rewrite{Title: "Squash into " + target, CommandLabel: "jj squash --from " + revset + " --into " + target, Focus: into.ChangeID, Run: func(ctx context.Context, head tab.Head) (tab.Result, error) {
+	return tab.Effect{Rewrite: new(tab.Rewrite{Title: "Squash into " + target, CommandLabel: "jj squash --from " + revset + " --into " + target, Focus: into.ChangeID, Drops: drops, Run: func(ctx context.Context, head tab.Head) (tab.Result, error) {
 		warnings, err := src.Squash(ctx, from, into)
 		if err != nil {
 			return tab.Result{}, fmt.Errorf("squash into %s: %w", target, err)
@@ -742,7 +748,7 @@ func (l Model) push(e jj.LogEntry) tab.Effect {
 	src := l.src
 	return tab.Effect{Rewrite: new(tab.Rewrite{Title: "Push " + id, CommandLabel: command, Focus: e.ChangeID, Run: func(ctx context.Context, _ tab.Head) (tab.Result, error) {
 		r, err := src.Push(ctx, e)
-		res := tab.Result{KeepPicks: true}
+		res := tab.Result{}
 		switch {
 		case errors.Is(err, jj.ErrBookmarksChanged):
 			return res, errors.New(retry)
@@ -772,7 +778,7 @@ func (l Model) fetch(env tab.Env) tab.Effect {
 	src := l.src
 	return tab.Effect{Rewrite: new(tab.Rewrite{Title: "Fetch", CommandLabel: "jj git fetch", Run: func(ctx context.Context, _ tab.Head) (tab.Result, error) {
 		changed, err := src.Fetch(ctx)
-		res := tab.Result{KeepPicks: true, Done: "fetched"}
+		res := tab.Result{Done: "fetched"}
 		switch {
 		case err != nil:
 			return res, fmt.Errorf("fetch: %w", err)
@@ -1143,7 +1149,7 @@ func (l Model) Overlay(env tab.Env) string {
 	case n > 0:
 		lines = append(lines, wrap(ui.Fg(p.Removed), "Deletes "+ui.Plural(n, "bookmark")+" "+strings.Join(e.Bookmarks, ", "))...)
 	}
-	if d := env.Dropped; d > 0 && c.action == abandonAction {
+	if d := env.Picked[e.ChangeID]; d > 0 && c.action == abandonAction {
 		lines = append(lines, wrap(ui.Fg(p.Removed), fmt.Sprintf("Drops %d selected %s", d, ui.Plural(d, "hunk")))...)
 	}
 	footer := wrap(ui.Fg(p.Muted), l.keys.confirm.Help().Key+" "+verb+" · any other key cancels")

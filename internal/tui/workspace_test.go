@@ -176,16 +176,18 @@ func TestWorkspaces_success(t *testing.T) {
 		}
 	})
 
-	t.Run("W asks before dropping selected hunks", func(t *testing.T) {
+	t.Run("W keeps the selected hunks of both workspaces", func(t *testing.T) {
 		m := press(t, newWorkspaceSetup().start(t), "tab", "j", "tab", "space")
 
-		m = press(t, m, "W")
+		m = press(t, m, "W", "j", "enter")
 
-		assertContains(t, statusLine(m), "press W again to drop 1 selected hunk")
-		if strings.Contains(view(m), "Workspaces") {
-			t.Errorf("View() shows the workspace list before confirming:\n%s", view(m))
+		assertContains(t, topLine(m), "feature@")
+		assertContains(t, view(m), "nothing selected")
+		m = press(t, m, "W", "k", "enter")
+		assertContains(t, topLine(m), "default@", "1 hunk selected")
+		if got := m.CurrentFile(); got != "src/main.go" {
+			t.Errorf("CurrentFile() = %q, want %q", got, "src/main.go")
 		}
-		assertContains(t, view(press(t, m, "W")), "Workspaces")
 	})
 }
 

@@ -66,7 +66,6 @@ type Model struct {
 	blocked    bool
 	editor     func(ctx context.Context, path string) *exec.Cmd
 	root       string
-	reloadPath string
 	view       view
 	log        logview.Model
 	bookmarks  bookmarks.Model
@@ -290,7 +289,6 @@ func (m *Model) applyLoad(msg loadedMsg) tea.Cmd {
 	m.loaded = true
 	m.reloading = false
 	if m.target != "" && msg.moved {
-		m.reloadPath = ""
 		m.err = nil
 		m.change.WorkingCopy = false
 		m.status = movedStatus
@@ -306,8 +304,7 @@ func (m *Model) applyLoad(msg loadedMsg) tea.Cmd {
 	m.targetHead = msg.change.CommitID
 	m.log.Follow(m.targetHead)
 	m.root = msg.root
-	cmd, lost := m.review.Load(msg.files, m.reloadPath, m.reviewEnv())
-	m.reloadPath = ""
+	cmd, lost := m.review.Load(msg.files, m.reviewEnv())
 	if lost != "" {
 		m.status = lost
 	}
@@ -352,9 +349,6 @@ func (m *Model) applyReview(cmd tea.Cmd, eff review.Effect) tea.Cmd {
 func (m *Model) loadRest(rest jj.Change) tea.Cmd {
 	m.target, m.targetHead = rest.ChangeID, rest.CommitID
 	m.outdated = true
-	if file, ok := m.review.CurrentFile(); ok {
-		m.reloadPath = file.Path()
-	}
 	return m.loadRevision(restStep, jj.VisibleRevset(jj.ChangeRevset(rest.ChangeID)))
 }
 

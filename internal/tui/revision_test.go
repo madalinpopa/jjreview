@@ -56,9 +56,9 @@ func TestRevisionNavigation_success(t *testing.T) {
 		})
 	}
 
-	t.Run("navigation clears the selection of the previous revision", func(t *testing.T) {
+	t.Run("a revision reviewed for the first time starts without a selection", func(t *testing.T) {
 		m := press(t, loaded(t, revisionSource()), reviewParent()...)
-		m = press(t, m, "space", "@", "@")
+		m = press(t, m, "space", "@")
 
 		assertContains(t, view(m), "nothing selected")
 	})

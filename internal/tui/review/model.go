@@ -57,6 +57,16 @@ type anchor struct {
 	row row
 }
 
+type reviewState struct {
+	change    jj.Change
+	files     []diff.File
+	reviews   []fileReview
+	path      string
+	cursor    *anchor
+	dir       string
+	collapsed map[string]bool
+}
+
 type contentKey struct {
 	rev  string
 	path string
@@ -82,6 +92,7 @@ type Model struct {
 	cursor      int
 	keep        *anchor
 	change      jj.Change
+	remembered  map[string]reviewState
 	ranging     bool
 	copying     bool
 	anchor      int
@@ -116,20 +127,14 @@ func New(ctx context.Context, src Source, gen llm.Provider) Model {
 		contentErrs: map[contentKey]error{},
 		highlights:  map[highlightKey]fileHighlight{},
 		collapsed:   map[string]bool{},
+		remembered:  map[string]reviewState{},
 	}
 	m.treeWidth = m.measureTree(theme.Default())
 	return m
 }
 
-func (m *Model) Load(files []diff.File, focus string, env Env) (tea.Cmd, string) {
-	prevFiles, prevReviews := m.files, m.reviews
-	prev, _ := m.currentFile()
-	keep := m.anchored(env)
-	sameChange := env.Change.ChangeID == m.change.ChangeID
-	if !sameChange {
-		clear(m.collapsed)
-	}
-	sameParent := slices.Equal(m.change.Parents, env.Change.Parents)
+func (m *Model) Load(files []diff.File, env Env) (tea.Cmd, string) {
+	prev := m.leave(env)
 	m.change = env.Change
 	m.ranging = false
 	m.diffLeft = 0
@@ -140,9 +145,10 @@ func (m *Model) Load(files []diff.File, focus string, env Env) (tea.Cmd, string)
 	for i, f := range m.files {
 		m.reviews[i] = newReview(f)
 	}
-	lost := m.carry(prevFiles, prevReviews, sameParent)
+	lost := m.carry(prev)
 	m.treeWidth = m.measureTree(env.Theme)
-	m.fileIdx = m.fileNear(focus)
+	m.fileIdx = m.fileNear(prev.path)
+	m.dir, m.collapsed = prev.dir, prev.collapsed
 	if !m.hasDir(m.dir) {
 		m.dir = ""
 		m.reveal()
@@ -151,11 +157,36 @@ func (m *Model) Load(files []diff.File, focus string, env Env) (tea.Cmd, string)
 	clear(m.contentErrs)
 	clear(m.highlights)
 	m.keep = nil
-	if file, ok := m.currentFile(); ok && file.Path() == prev.Path() && sameChange {
-		m.keep = keep
+	if file, ok := m.currentFile(); ok && file.Path() == prev.path {
+		m.keep = prev.cursor
 	}
 	m.restoreCursor(env)
 	return m.requestContent(env), lost.String()
+}
+
+func (m *Model) leave(env Env) reviewState {
+	file, _ := m.currentFile()
+	current := reviewState{
+		change:    m.change,
+		files:     m.files,
+		reviews:   m.reviews,
+		path:      file.Path(),
+		cursor:    m.anchored(env),
+		dir:       m.dir,
+		collapsed: m.collapsed,
+	}
+	if env.Change.ChangeID == m.change.ChangeID {
+		return current
+	}
+	if m.change.ChangeID != "" {
+		m.remembered[m.change.ChangeID] = current
+	}
+	prev, ok := m.remembered[env.Change.ChangeID]
+	if !ok {
+		return reviewState{collapsed: map[string]bool{}}
+	}
+	delete(m.remembered, env.Change.ChangeID)
+	return prev
 }
 
 func (m Model) fileNear(path string) int {
@@ -169,17 +200,18 @@ func (m Model) fileNear(path string) int {
 	return i
 }
 
-func (m *Model) carry(prevFiles []diff.File, prevReviews []fileReview, sameParent bool) lostPicks {
+func (m *Model) carry(prev reviewState) lostPicks {
+	sameParent := slices.Equal(m.change.Parents, prev.change.Parents)
 	var lost lostPicks
-	for j, prev := range prevFiles {
-		i := slices.IndexFunc(m.files, func(f diff.File) bool { return f.Path() == prev.Path() })
+	for j, p := range prev.files {
+		i := slices.IndexFunc(m.files, func(f diff.File) bool { return f.Path() == p.Path() })
 		if i < 0 {
-			picked, _ := prevReviews[j].pickedLines()
-			lost.add(prev, picked)
+			picked, _ := prev.reviews[j].pickedLines()
+			lost.add(p, picked)
 			continue
 		}
-		m.reviews[i].keepView(m.files[i], prev, prevReviews[j])
-		lost.add(prev, m.reviews[i].carryPicks(m.files[i], prev, prevReviews[j], sameParent))
+		m.reviews[i].keepView(m.files[i], p, prev.reviews[j])
+		lost.add(p, m.reviews[i].carryPicks(m.files[i], p, prev.reviews[j], sameParent))
 	}
 	return lost
 }
@@ -242,18 +274,27 @@ func (m *Model) SetSource(src Source) {
 	m.src = src
 }
 
-func (m *Model) Reset() {
-	m.files, m.reviews = nil, nil
-	m.dir = ""
-	clear(m.collapsed)
-}
-
-func (m *Model) ChangesOnly() {
-	m.full = false
+func (m *Model) ChangesOnly(env Env) {
 	m.zoomed = false
+	if !m.full {
+		return
+	}
+	keep := m.anchored(env)
+	m.full = false
+	m.keep = nil
+	if keep != nil {
+		m.cursor = keep.find(m.rows(env))
+	}
 }
 
-func (m *Model) Unpick(env Env) {
+func (m *Model) Forget(changeID string, env Env) {
+	delete(m.remembered, changeID)
+	if changeID == m.change.ChangeID {
+		m.unpick(env)
+	}
+}
+
+func (m *Model) unpick(env Env) {
 	before := m.rows(env)
 	for _, r := range m.reviews {
 		for k := range r.lines {
@@ -327,6 +368,19 @@ func (m Model) Message() string {
 
 func (m Model) Picked() int {
 	return pickedUnits(m.picks())
+}
+
+func (m Model) PickedByChange() map[string]int {
+	out := map[string]int{}
+	for id, st := range m.remembered {
+		if n := pickedUnits(picksOf(st.reviews)); n > 0 {
+			out[id] = n
+		}
+	}
+	if n := m.Picked(); n > 0 {
+		out[m.change.ChangeID] = n
+	}
+	return out
 }
 
 func (m Model) LineNote() string {

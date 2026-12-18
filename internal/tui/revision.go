@@ -92,9 +92,8 @@ func (m *Model) applyRevision(msg revisionMsg) tea.Cmd {
 		m.view = reviewView
 	}
 	if change := msg.loaded.change; change.ChangeID != m.target || msg.step == pickedStep && change.CommitID != m.targetHead {
-		m.review.ChangesOnly()
+		m.review.ChangesOnly(m.reviewEnv())
 	}
-	m.review.Reset()
 	cmd := m.applyLoad(msg.loaded)
 	if msg.step != workingCopyStep {
 		return cmd

@@ -402,19 +402,19 @@ func (o Model) rewrite(c pending) tab.Rewrite {
 		switch c.action {
 		case restoreIntent:
 			if err := src.RestoreOperation(ctx, id); err != nil {
-				return tab.Result{KeepPicks: true}, fmt.Errorf("restore operation %s: %w", short, err)
+				return tab.Result{}, fmt.Errorf("restore operation %s: %w", short, err)
 			}
 			return tab.Result{Done: "restored operation " + short, Replaced: head.WorkingCopy, Restored: true}, nil
 		case undoIntent:
 			if err := src.RevertOperation(ctx, id); err != nil {
-				return tab.Result{KeepPicks: true}, fmt.Errorf("undo operation %s: %w", short, err)
+				return tab.Result{}, fmt.Errorf("undo operation %s: %w", short, err)
 			}
 			return tab.Result{Done: "undid operation " + short, Replaced: head.WorkingCopy, Restored: true}, nil
 		}
 		if err := src.AbandonOperation(ctx, id); err != nil {
-			return tab.Result{KeepPicks: true}, fmt.Errorf("abandon operation %s: %w", short, err)
+			return tab.Result{}, fmt.Errorf("abandon operation %s: %w", short, err)
 		}
-		return tab.Result{Done: "abandoned operation " + short, KeepPicks: true}, nil
+		return tab.Result{Done: "abandoned operation " + short}, nil
 	}}
 }
 
@@ -443,9 +443,6 @@ func (o Model) Overlay(env tab.Env) string {
 		tail = append(tail, wrap(ui.Fg(p.Picked), "Applies the inverse of this operation")...)
 	case abandonIntent:
 		tail = append(tail, wrap(ui.Fg(p.Removed), "Removes the operation from the history; the repo is unchanged")...)
-	}
-	if d := env.Dropped; d > 0 && c.action != abandonIntent {
-		tail = append(tail, wrap(ui.Fg(p.Removed), fmt.Sprintf("Drops %d selected %s", d, ui.Plural(d, "hunk")))...)
 	}
 	footer := wrap(ui.Fg(p.Muted), o.keys.confirm.Help().Key+" "+verb+" · any other key cancels")
 	ellipsis := ui.Ellipsis(p, inner)

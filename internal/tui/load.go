@@ -38,9 +38,6 @@ func (m *Model) canReload() bool {
 }
 
 func (m *Model) reload() tea.Cmd {
-	if file, ok := m.review.CurrentFile(); ok {
-		m.reloadPath = file.Path()
-	}
 	m.reloading = true
 	m.changed = false
 	m.markStale()

@@ -165,7 +165,7 @@ func TestSquash_success(t *testing.T) {
 		src := &fakeSource{lines: stack()}
 		m := loaded(t, src)
 		dropping := env(true)
-		dropping.Dropped = 2
+		dropping.Picked = map[string]int{stack()[0].Entry.ChangeID: 2, "elsewhere": 4}
 		keys(&m, "s")
 
 		_, first := m.Key(press("y"), dropping)
@@ -183,7 +183,7 @@ func TestSquash_success(t *testing.T) {
 		t.Parallel()
 		m := loaded(t, &fakeSource{lines: stack()})
 		dropping := env(true)
-		dropping.Dropped = 1
+		dropping.Picked = map[string]int{stack()[0].Entry.ChangeID: 1}
 		keys(&m, "s")
 
 		m.Key(press("y"), dropping)

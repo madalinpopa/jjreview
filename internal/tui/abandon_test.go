@@ -101,13 +101,24 @@ func TestLogAbandon_confirmation(t *testing.T) {
 		assertLogTab(t, m)
 	})
 
-	t.Run("the prompt says the selection will be dropped", func(t *testing.T) {
+	t.Run("the prompt says the selection of the change will be dropped", func(t *testing.T) {
 		src := revisionSource()
 
-		m := press(t, loaded(t, src), "tab", "j", "tab", "space", "2", "j", "a")
+		m := press(t, loaded(t, src), "2", "j", "enter", "space", "@", "2", "g", "j", "a")
 
 		assertContains(t, view(m), "Deletes bookmark feature", "Drops 1 selected hunk")
 		assertAbandoned(t, src)
+		m = press(t, m, "y", "q")
+		assertMissing(t, view(m), "again to drop")
+	})
+
+	t.Run("abandoning another change keeps the selection", func(t *testing.T) {
+		src := revisionSource()
+
+		m := press(t, loaded(t, src), "space", "2", "j", "a")
+
+		assertMissing(t, view(m), "Drops 1 selected hunk")
+		assertContains(t, view(press(t, m, "y", "1")), "1 hunk selected")
 	})
 
 	t.Run("help lists the abandon key", func(t *testing.T) {
@@ -541,7 +552,7 @@ func TestLogAbandon_failed(t *testing.T) {
 		m = press(t, m, "tab", "j", "tab", "space")
 		assertContains(t, view(m), "review out of date; press @ to review the working copy", "1 hunk selected")
 		src.revErrs = nil
-		m = press(t, m, "@", "@")
+		m = press(t, m, "@")
 		assertMissing(t, view(m), "review out of date")
 	})
 

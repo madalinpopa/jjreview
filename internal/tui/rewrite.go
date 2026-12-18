@@ -15,16 +15,16 @@ import (
 )
 
 type rewrittenMsg struct {
-	toast     int
-	done      string
-	focus     string
-	keep      logview.Position
-	step      revisionStep
-	loaded    loadedMsg
-	lost      string
-	warnings  string
-	keepPicks bool
-	err       error
+	toast    int
+	done     string
+	focus    string
+	keep     logview.Position
+	step     revisionStep
+	loaded   loadedMsg
+	lost     string
+	warnings string
+	dropped  []string
+	err      error
 }
 
 type noticeRef struct {
@@ -57,7 +57,10 @@ func (m *Model) rewrite(rw tab.Rewrite) tea.Cmd {
 	return tea.Batch(spin, func() tea.Msg {
 		msg := rewrittenMsg{toast: id, focus: rw.Focus, keep: keep}
 		r, err := rw.Run(ctx, head)
-		msg.done, msg.warnings, msg.keepPicks, msg.err = r.Done, r.Warnings, r.KeepPicks, err
+		msg.done, msg.warnings, msg.err = r.Done, r.Warnings, err
+		if err == nil {
+			msg.dropped = rw.Drops
+		}
 		if target == "" || r.Replaced {
 			msg.step, msg.loaded = workingCopyStep, fetch(ctx, src, "@")
 			return msg
@@ -93,6 +96,9 @@ func (m *Model) applyRewritten(msg rewrittenMsg) tea.Cmd {
 		keep = keep.Targeting(msg.focus)
 	}
 	m.log.RestorePosition(keep)
+	for _, id := range msg.dropped {
+		m.review.Forget(id, m.reviewEnv())
+	}
 	result := ui.ToastResult{Text: msg.done, Warning: msg.warnings, Err: msg.err}
 	done, shown := m.toast.Finish(msg.toast, result)
 	var status string
@@ -108,14 +114,6 @@ func (m *Model) applyRewritten(msg rewrittenMsg) tea.Cmd {
 		m.change.WorkingCopy = false
 		m.status = joinStatus(status, msg.step.failure(err))
 		return tea.Batch(done, m.refreshAfterRewrite())
-	}
-	if msg.step == workingCopyStep {
-		m.review.Reset()
-	} else if file, ok := m.review.CurrentFile(); ok {
-		m.reloadPath = file.Path()
-	}
-	if !msg.keepPicks {
-		m.review.Unpick(m.reviewEnv())
 	}
 	m.status = ""
 	cmd := m.applyLoad(msg.loaded)

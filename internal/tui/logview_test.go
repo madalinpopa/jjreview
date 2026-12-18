@@ -273,45 +273,19 @@ func TestLogOpen_success(t *testing.T) {
 		}
 	})
 
-	t.Run("enter asks again before dropping selected hunks", func(t *testing.T) {
-		src := revisionSource()
-		m := press(t, loaded(t, src), "tab", "j", "tab", "space", "2", "j")
-		calls := len(src.changeRevs)
-
-		m = press(t, m, "enter")
-
-		assertLogTab(t, m)
-		assertContains(t, view(m), "press enter again to drop 1 selected hunk")
-		if got := len(src.changeRevs); got != calls {
-			t.Errorf("Change() calls = %d, want %d", got, calls)
-		}
+	t.Run("enter opens at once and remembers the selected hunks", func(t *testing.T) {
+		m := press(t, loaded(t, revisionSource()), "tab", "j", "tab", "space", "2", "j")
 
 		m = press(t, m, "enter")
 
 		assertReviewTab(t, m)
 		assertContains(t, view(m), "@ wxyzchil", "nothing selected")
+		m = press(t, m, "2", "g", "enter")
+		assertContains(t, view(m), "@ kxyzabcd", "1 hunk selected")
+		if got := m.CurrentFile(); got != "src/main.go" {
+			t.Errorf("CurrentFile() = %q, want %q", got, "src/main.go")
+		}
 	})
-}
-
-func TestLogOpen_confirmationFollowsSelection(t *testing.T) {
-	src := revisionSource()
-	m := press(t, loaded(t, src), "tab", "j", "tab", "space", "2")
-	m, refresh := update(t, m, keyMsg("ctrl+r"))
-	m = press(t, m, "j", "enter")
-	assertContains(t, view(m), "press enter again")
-	src.log = logLines()
-	src.log[0].Entry.CommitID = "commit2"
-	m = run(t, m, refresh)
-	assertMissing(t, view(m), "press enter again")
-	calls := len(src.changeRevs)
-
-	m = press(t, m, "enter")
-
-	if got := len(src.changeRevs); got != calls {
-		t.Errorf("Change() calls = %d, want %d", got, calls)
-	}
-	assertLogTab(t, m)
-	assertContains(t, view(m), "press enter again to drop 1 selected hunk")
 }
 
 func TestLogRefresh_keepsReviewConfirmation(t *testing.T) {

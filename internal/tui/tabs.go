@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"slices"
-
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"github.com/madalinpopa/jjreview/internal/jj"
@@ -102,10 +100,7 @@ func (m *Model) tabKey(t tabEntry, msg tea.KeyPressMsg) tea.Cmd {
 	}
 	cmd, eff := t.tab.Key(msg, env)
 	if eff.Open != "" {
-		if !eff.KeepArmed {
-			armed = ""
-		}
-		return m.openCommit(msg, armed, eff.Open)
+		return m.openCommit(eff.Open)
 	}
 	return m.applyEffect(t.view, cmd, eff)
 }
@@ -123,10 +118,6 @@ func (m *Model) applyEffect(from view, cmd tea.Cmd, eff tab.Effect) tea.Cmd {
 	if eff.Status != "" {
 		m.status = eff.Status
 	}
-	if eff.Retarget && slices.Contains(m.keys.open.Keys(), m.armed) {
-		m.armed = ""
-		m.status = ""
-	}
 	if eff.Refresh {
 		if from == bookmarksView && m.view == logView {
 			m.log.RestorePosition(m.log.HoldPosition().Targeting(m.log.SelectedChange()))
@@ -136,7 +127,7 @@ func (m *Model) applyEffect(from view, cmd tea.Cmd, eff tab.Effect) tea.Cmd {
 	return cmd
 }
 
-func (m *Model) openCommit(msg tea.KeyPressMsg, armed, commitID string) tea.Cmd {
+func (m *Model) openCommit(commitID string) tea.Cmd {
 	if commitID == m.targetHead && !m.outdated {
 		m.view = reviewView
 		if m.change.WorkingCopy {
@@ -144,7 +135,7 @@ func (m *Model) openCommit(msg tea.KeyPressMsg, armed, commitID string) tea.Cmd 
 		}
 		return nil
 	}
-	if !m.canLoad() || !m.confirmDrop(msg, armed) {
+	if !m.canLoad() {
 		return nil
 	}
 	return m.loadRevision(pickedStep, jj.VisibleCommitRevset(commitID))

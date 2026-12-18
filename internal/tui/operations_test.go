@@ -140,18 +140,16 @@ func TestOperationsTab_success(t *testing.T) {
 		}
 	})
 
-	t.Run("the prompt says a restore drops the selected hunks", func(t *testing.T) {
-		m := press(t, loaded(t, operationSource()), "tab", "j", "tab", "space", "4", "j", "j", "r")
+	for _, action := range []string{"r", "u"} {
+		t.Run(action+" keeps the selected hunks", func(t *testing.T) {
+			m := press(t, loaded(t, operationSource()), "tab", "j", "tab", "space", "4", "j", "j", action)
+			assertMissing(t, view(m), "selected hunk")
 
-		assertContains(t, view(m), "Drops 1 selected hunk")
-	})
+			m = press(t, m, "y")
 
-	t.Run("the abandon prompt does not mention the selected hunks", func(t *testing.T) {
-		m := press(t, loaded(t, operationSource()), "tab", "j", "tab", "space", "4", "j", "j", "a")
-
-		assertContains(t, view(m), "Abandon operation cccc3333")
-		assertMissing(t, view(m), "Drops 1 selected hunk")
-	})
+			assertContains(t, view(m), "● 1")
+		})
+	}
 
 	t.Run("abandoning an operation keeps the selected hunks", func(t *testing.T) {
 		m := press(t, loaded(t, operationSource()), "tab", "j", "tab", "space", "4", "j", "j", "a", "y")
@@ -342,15 +340,6 @@ func TestOperationsTab_success(t *testing.T) {
 		m := press(t, loaded(t, src), "4", "l")
 
 		assertContains(t, view(m), `jj describe -m \x1b[31mred`)
-	})
-
-	t.Run("the prompt keeps the hunk warning below a long multiline command", func(t *testing.T) {
-		src := operationSource()
-		src.ops[2].Args = "jj describe -m \"" + strings.Repeat("a long line of the commit message body\n", 40) + "\""
-
-		m := press(t, start(t, src, nil, 80, 24), "tab", "j", "tab", "space", "4", "j", "j", "r")
-
-		assertContains(t, view(m), "Restore operation cccc3333", "Returns the repo to its state", "Drops 1 selected hunk", "y restore", "…")
 	})
 
 	for _, action := range []string{"r", "u"} {

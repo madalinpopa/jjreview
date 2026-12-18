@@ -163,30 +163,18 @@ func TestUpdate_failed(t *testing.T) {
 func TestKeyOpen_success(t *testing.T) {
 	t.Parallel()
 
-	t.Run("reports the first open of a target as a new target", func(t *testing.T) {
+	t.Run("asks to open the target", func(t *testing.T) {
 		t.Parallel()
 		m := loaded(t, newSource())
 
 		_, eff := m.Key(press("enter"), env())
 
-		if eff.Open != "aaaa" || eff.KeepArmed {
-			t.Errorf("Key(enter) effect = %+v, want Open aaaa without KeepArmed", eff)
+		if eff.Open != "aaaa" {
+			t.Errorf("Key(enter) effect = %+v, want Open aaaa", eff)
 		}
 	})
 
-	t.Run("reports a repeated open of the same target as a reopen", func(t *testing.T) {
-		t.Parallel()
-		m := loaded(t, newSource())
-		m.Key(press("enter"), env())
-
-		_, eff := m.Key(press("enter"), env())
-
-		if eff.Open != "aaaa" || !eff.KeepArmed {
-			t.Errorf("Key(enter) effect = %+v, want Open aaaa and KeepArmed", eff)
-		}
-	})
-
-	t.Run("reports an open after the target moved as a new target", func(t *testing.T) {
+	t.Run("asks to open the new target after the bookmark moved", func(t *testing.T) {
 		t.Parallel()
 		src := newSource()
 		m := loaded(t, src)
@@ -196,44 +184,10 @@ func TestKeyOpen_success(t *testing.T) {
 
 		_, eff := m.Key(press("enter"), env())
 
-		if eff.Open != "bbbb" || eff.KeepArmed {
-			t.Errorf("Key(enter) effect = %+v, want Open bbbb without KeepArmed", eff)
+		if eff.Open != "bbbb" {
+			t.Errorf("Key(enter) effect = %+v, want Open bbbb", eff)
 		}
 	})
-}
-
-func TestReloadRetarget_success(t *testing.T) {
-	t.Parallel()
-
-	tests := map[string]struct {
-		moved  bool
-		active bool
-		want   bool
-	}{
-		"reports a retarget when the opened target moved":         {moved: true, active: true, want: true},
-		"reports no retarget when the opened target did not move": {moved: false, active: true, want: false},
-		"reports no retarget while the tab is not visible":        {moved: true, active: false, want: false},
-	}
-
-	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			src := newSource()
-			m := loaded(t, src)
-			m.Key(press("enter"), env())
-			if tt.moved {
-				src.items[0].CommitID = "bbbb"
-			}
-			e := env()
-			e.Active = tt.active
-
-			_, eff, _ := m.Update(run(t, m.Load()), e)
-
-			if eff.Retarget != tt.want {
-				t.Errorf("Update(reload) Retarget = %v, want %v", eff.Retarget, tt.want)
-			}
-		})
-	}
 }
 
 func TestOverlayOpen_success(t *testing.T) {

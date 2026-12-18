@@ -1,9 +1,8 @@
 package tui
 
 import (
-	"slices"
+	"fmt"
 
-	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"github.com/madalinpopa/jjreview/internal/tui/tab"
 )
@@ -24,7 +23,7 @@ func (m *Model) reviewKey(msg tea.KeyPressMsg) tea.Cmd {
 	cmd, eff := m.review.Key(msg, m.reviewEnv())
 	switch {
 	case eff.WorkingCopy:
-		if m.canLoad() && m.confirmDrop(msg, armed) {
+		if m.canLoad() {
 			return m.loadRevision(workingCopyStep, "@")
 		}
 	case eff.Reload:
@@ -41,22 +40,21 @@ func (m *Model) reviewKey(msg tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
-func (m *Model) confirmDrop(msg tea.KeyPressMsg, armed string) bool {
-	n := m.review.Picked()
-	k := msg.String()
-	if n == 0 || k == armed {
+func (m *Model) confirmQuit(armed string) bool {
+	total := 0
+	for _, n := range m.review.PickedByChange() {
+		total += n
+	}
+	quit := m.keys.quit.Help().Key
+	if total == 0 || armed == quit {
 		return true
 	}
-	m.armed = k
-	m.status = tab.DropPrompt(m.dropLabel(msg), n) + m.review.LineNote()
-	return false
-}
-
-func (m Model) dropLabel(msg tea.KeyPressMsg) string {
-	for _, b := range slices.Concat([]key.Binding{m.keys.quit, m.keys.workspace}, m.review.DropKeys(), []key.Binding{m.keys.open}) {
-		if key.Matches(msg, b) {
-			return b.Help().Key
-		}
+	m.armed = quit
+	m.status = tab.DropPrompt(quit, total)
+	if others := total - m.review.Picked(); others > 0 {
+		m.status += fmt.Sprintf(" (%d in other changes)", others)
+	} else {
+		m.status += m.review.LineNote()
 	}
-	return msg.String()
+	return false
 }

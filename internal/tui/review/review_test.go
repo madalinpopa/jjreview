@@ -1,7 +1,9 @@
 package review_test
 
 import (
+	"cmp"
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -19,13 +21,14 @@ import (
 
 type fakeSource struct {
 	requested []string
+	content   string
 	splits    []string
 	splitErr  error
 }
 
 func (s *fakeSource) FileContent(_ context.Context, rev, path string) (string, error) {
 	s.requested = append(s.requested, rev+":"+path)
-	return "ctx\n", nil
+	return cmp.Or(s.content, "ctx\n"), nil
 }
 
 func (s *fakeSource) Split(_ context.Context, changeID, commitID, message string, _ []jj.SplitFile) (jj.Change, jj.Change, error) {
@@ -84,7 +87,10 @@ func press(k string) tea.KeyPressMsg {
 func loaded(t *testing.T, src *fakeSource, e review.Env, focus string) review.Model {
 	t.Helper()
 	m := review.New(t.Context(), src, nil)
-	m.Load(files(), focus, e)
+	if focus != "" {
+		m.Load([]diff.File{{OldPath: focus, NewPath: focus}}, e)
+	}
+	m.Load(files(), e)
 	return m
 }
 
@@ -113,44 +119,65 @@ func TestLoad_success(t *testing.T) {
 	}
 }
 
-func TestLoad_keepsFoldsUnlessReset(t *testing.T) {
+func other() jj.Change {
+	c := change()
+	c.ChangeID, c.CommitID, c.Parents = "other", "othercommit", []string{"otherparent"}
+	return c
+}
+
+func TestLoad_remembersChanges(t *testing.T) {
 	t.Parallel()
+	here, there := env(change()), env(other())
+	m := loaded(t, &fakeSource{}, here, "")
+	m.Key(press("J"), here)
+	m.Key(press("space"), here)
+	m.Key(press("K"), here)
+	m.Key(press("j"), here)
+	m.Key(press("space"), here)
+	m.Key(press("z"), here)
+	before, picked := m.View(here), m.Picked()
+
+	m.Load(files(), there)
+
+	if m.Picked() != 0 || m.PickedByChange()[here.Change.ChangeID] != picked {
+		t.Errorf("picks after leaving = %d, by change %v, want %d remembered", m.Picked(), m.PickedByChange(), picked)
+	}
+	if got := m.View(there); strings.Contains(got, "folded") {
+		t.Errorf("View() of the other change has folds:\n%s", got)
+	}
+
+	_, lost := m.Load(files(), here)
+
+	if after := m.View(here); after != before || lost != "" {
+		t.Errorf("View() after coming back (lost %q) =\n%s\nwant\n%s", lost, after, before)
+	}
+}
+
+func TestForget_success(t *testing.T) {
+	t.Parallel()
+	here, there := env(change()), env(other())
 	tests := map[string]struct {
-		reset bool
-		want  string
+		forget string
+		want   map[string]int
 	}{
-		"keeps the folded hunk":       {reset: false, want: "file 1/2 · 2 hunks (1 folded)"},
-		"forgets the view when reset": {reset: true, want: "file 1/2 · 2 hunks"},
+		"a remembered change": {forget: here.Change.ChangeID, want: map[string]int{there.Change.ChangeID: 1}},
+		"the current change":  {forget: there.Change.ChangeID, want: map[string]int{here.Change.ChangeID: 1}},
+		"an unknown change":   {forget: "none", want: map[string]int{here.Change.ChangeID: 1, there.Change.ChangeID: 1}},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			e := env(change())
-			m := loaded(t, &fakeSource{}, e, "")
-			m.Key(press("z"), e)
+			m := loaded(t, &fakeSource{}, here, "")
+			m.Key(press("space"), here)
+			m.Load(files(), there)
+			m.Key(press("space"), there)
 
-			if tt.reset {
-				m.Reset()
-			}
-			m.Load(files(), "", e)
+			m.Forget(tt.forget, there)
 
-			if got := m.Status(e); got != tt.want {
-				t.Errorf("Status() = %q, want %q", got, tt.want)
+			if got := m.PickedByChange(); !maps.Equal(got, tt.want) {
+				t.Errorf("PickedByChange() = %v, want %v", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestUnpick_success(t *testing.T) {
-	t.Parallel()
-	e := env(change())
-	m := loaded(t, &fakeSource{}, e, "")
-	m.Key(press("space"), e)
-
-	m.Unpick(e)
-
-	if got := m.Picked(); got != 0 {
-		t.Errorf("Picked() = %d, want 0", got)
 	}
 }
 
@@ -310,9 +337,27 @@ func TestFullFile_requestsContent(t *testing.T) {
 	if !ok || !m.FullFile() || !slices.Equal(src.requested, []string{"head:b/x.go"}) {
 		t.Errorf("full file: handled %v, FullFile() %v, requested %q, want true, true, [head:b/x.go]", ok, m.FullFile(), src.requested)
 	}
-	m.ChangesOnly()
+	m.ChangesOnly(env(change()))
 	if m.FullFile() {
 		t.Error("FullFile() = true after ChangesOnly, want false")
+	}
+}
+
+func TestChangesOnly_keepsTheCursorLine(t *testing.T) {
+	t.Parallel()
+	src := &fakeSource{content: "ctx\na\n3\n4\n5\n6\n7\n8\n9\nctx\nb\n"}
+	e := env(change())
+	m := loaded(t, src, e, "")
+	m.Key(press("G"), e)
+	before := m.View(e)
+	cmd, _ := m.Key(press("f"), e)
+	m.Update(cmd(), e)
+	m.Key(press("G"), e)
+
+	m.ChangesOnly(e)
+
+	if after := m.View(e); after != before {
+		t.Errorf("View() after ChangesOnly =\n%s\nwant\n%s", after, before)
 	}
 }
 

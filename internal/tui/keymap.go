@@ -99,11 +99,11 @@ func (m *Model) globalKey(msg tea.KeyPressMsg, armed string) (tea.Cmd, bool) {
 		if m.open == nil {
 			return nil, false
 		}
-		if m.canLoad() && m.confirmDrop(msg, armed) {
+		if m.canLoad() {
 			return m.listWorkspaces(true), true
 		}
 	case quitIntent:
-		if m.confirmDrop(msg, armed) {
+		if m.confirmQuit(armed) {
 			return m.quit(), true
 		}
 	default:

@@ -317,7 +317,7 @@ func TestKey_success(t *testing.T) {
 	}{
 		"r then y restores": {key: "r", run: "restore cccc3333eeee", title: "Restore operation cccc3333", command: "jj operation restore cccc3333", want: tab.Result{Done: "restored operation cccc3333", Replaced: true, Restored: true}},
 		"u then y undoes":   {key: "u", run: "revert cccc3333eeee", title: "Undo operation cccc3333", command: "jj operation revert cccc3333", want: tab.Result{Done: "undid operation cccc3333", Replaced: true, Restored: true}},
-		"a then y abandons": {key: "a", run: "abandon cccc3333eeee", title: "Abandon operation cccc3333", command: "jj operation abandon cccc3333", want: tab.Result{Done: "abandoned operation cccc3333", KeepPicks: true}},
+		"a then y abandons": {key: "a", run: "abandon cccc3333eeee", title: "Abandon operation cccc3333", command: "jj operation abandon cccc3333", want: tab.Result{Done: "abandoned operation cccc3333"}},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -565,8 +565,8 @@ func TestConfirm_failed(t *testing.T) {
 			if !errors.Is(err, boom) || err.Error() != tt.want {
 				t.Errorf("Rewrite.Run() error = %v, want %q wrapping boom", err, tt.want)
 			}
-			if got != (tab.Result{KeepPicks: true}) {
-				t.Errorf("Rewrite.Run() = %+v, want only KeepPicks", got)
+			if got != (tab.Result{}) {
+				t.Errorf("Rewrite.Run() = %+v, want an empty result", got)
 			}
 		})
 	}
@@ -601,42 +601,17 @@ func TestOverlay_success(t *testing.T) {
 		})
 	}
 
-	dropped := map[string]struct {
-		key  string
-		want bool
-	}{
-		"restore": {key: "r", want: true},
-		"undo":    {key: "u", want: true},
-		"abandon": {key: "a", want: false},
-	}
-	for name, tt := range dropped {
-		t.Run(name+" warns about selected hunks only when it drops them", func(t *testing.T) {
-			t.Parallel()
-			m := loaded(t, newSource())
-			e := env(80, 10)
-			e.Dropped = 2
-			press(&m, e, "j", "j", tt.key)
-
-			got := strings.Contains(overlay(m, e), "Drops 2 selected hunks")
-
-			if got != tt.want {
-				t.Errorf("Overlay() warns = %t, want %t", got, tt.want)
-			}
-		})
-	}
-
 	t.Run("a long command does not push the warning out of the prompt", func(t *testing.T) {
 		t.Parallel()
 		src := newSource()
 		src.items[2].Args = "jj describe -m \"" + strings.Repeat("a long line of the commit message body\n", 40) + "\""
 		m := loaded(t, src)
 		e := env(80, 10)
-		e.Dropped = 1
 		press(&m, e, "j", "j", "r")
 
 		got := overlay(m, e)
 
-		for _, want := range []string{"Restore operation cccc3333", "Returns the repo to its state", "Drops 1 selected hunk", "y restore", "…"} {
+		for _, want := range []string{"Restore operation cccc3333", "Returns the repo to its state", "y restore", "…"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("Overlay() missing %q:\n%s", want, got)
 			}

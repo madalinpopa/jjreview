@@ -39,8 +39,12 @@ type committedMsg struct {
 }
 
 func (m Model) picks() []pick {
+	return picksOf(m.reviews)
+}
+
+func picksOf(reviews []fileReview) []pick {
 	var out []pick
-	for i, r := range m.reviews {
+	for i, r := range reviews {
 		if units := r.picked(); len(units) > 0 {
 			out = append(out, pick{file: i, units: units})
 		}

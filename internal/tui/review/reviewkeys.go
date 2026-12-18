@@ -172,10 +172,6 @@ func (m Model) Help(c jj.Change) ([]HelpSection, []ui.KeyHint) {
 	return sections, append(other, ui.Describe(k.full))
 }
 
-func (m Model) DropKeys() []key.Binding {
-	return []key.Binding{m.keys.workingCopy}
-}
-
 func Bindings() map[string]key.Binding {
 	k := newKeyMap()
 	return map[string]key.Binding{

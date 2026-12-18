@@ -322,44 +322,15 @@ func TestBookmarksOpen_success(t *testing.T) {
 		}
 	})
 
-	t.Run("enter asks again before dropping selected hunks", func(t *testing.T) {
-		src := bookmarkSource()
-		m := press(t, loaded(t, src), "tab", "j", "tab", "space", "3")
-		calls := len(src.changeRevs)
-
-		m = press(t, m, "enter")
-
-		assertBookmarksTab(t, m)
-		assertContains(t, view(m), "press enter again to drop 1 selected hunk")
-		if got := len(src.changeRevs); got != calls {
-			t.Errorf("Change() calls = %d, want %d", got, calls)
-		}
+	t.Run("enter opens at once and remembers the selected hunks", func(t *testing.T) {
+		m := press(t, loaded(t, bookmarkSource()), "tab", "j", "tab", "space", "3")
 
 		m = press(t, m, "enter")
 
 		assertReviewTab(t, m)
 		assertContains(t, view(m), "@ wxyzchil", "nothing selected")
+		assertContains(t, view(press(t, m, "@")), "@ kxyzabcd", "1 hunk selected")
 	})
-}
-
-func TestBookmarksOpen_confirmationFollowsTheTarget(t *testing.T) {
-	src := bookmarkSource()
-	m := press(t, loaded(t, src), "tab", "j", "tab", "space", "3")
-	m, refresh := update(t, m, keyMsg("R"))
-	m = press(t, m, "enter")
-	assertContains(t, view(m), "press enter again")
-	src.bookmarks[0].CommitID = "parentcommit"
-	m = run(t, m, refresh)
-	assertMissing(t, view(m), "press enter again")
-	calls := len(src.changeRevs)
-
-	m = press(t, m, "enter")
-
-	if got := len(src.changeRevs); got != calls {
-		t.Errorf("Change() calls = %d, want %d", got, calls)
-	}
-	assertBookmarksTab(t, m)
-	assertContains(t, view(m), "press enter again to drop 1 selected hunk")
 }
 
 func TestBookmarksOpen_failed(t *testing.T) {
@@ -946,32 +917,6 @@ func TestBookmarkRound2_success(t *testing.T) {
 		if src.logCalls != 2 {
 			t.Errorf("Log() calls = %d, want 2", src.logCalls)
 		}
-	})
-
-	t.Run("a background bookmark load keeps the log confirmation", func(t *testing.T) {
-		src := bookmarkSource()
-		m := press(t, loaded(t, src), "tab", "j", "tab", "space", "3")
-		m, refresh := update(t, m, keyMsg("R"))
-		m = press(t, m, "2", "j", "enter")
-		assertContains(t, view(m), "press enter again")
-		src.bookmarks[0].CommitID = "elsewhere"
-
-		m = run(t, m, refresh)
-
-		assertContains(t, view(m), "press enter again")
-	})
-
-	t.Run("a background log load keeps the bookmarks confirmation", func(t *testing.T) {
-		src := bookmarkSource()
-		m := press(t, loaded(t, src), "tab", "j", "tab", "space", "2")
-		m, refresh := update(t, m, keyMsg("R"))
-		m = press(t, m, "3", "enter")
-		assertContains(t, view(m), "press enter again")
-		src.log = logLines()[1:]
-
-		m = run(t, m, refresh)
-
-		assertContains(t, view(m), "press enter again")
 	})
 
 	t.Run("a warning after saving shows its text in a short terminal", func(t *testing.T) {

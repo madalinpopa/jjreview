@@ -19,21 +19,19 @@ type Head struct {
 
 type Env struct {
 	ui.Layout
-	Head    Head
-	Active  bool
-	Dropped int
-	Lock    Lock
+	Head   Head
+	Active bool
+	Picked map[string]int
+	Lock   Lock
 }
 
 type Effect struct {
-	Status    string
-	Refresh   bool
-	Retarget  bool
-	KeepArmed bool
-	Open      string
-	Pick      *jj.LogEntry
-	Rewrite   *Rewrite
-	Notice    *Notice
+	Status  string
+	Refresh bool
+	Open    string
+	Pick    *jj.LogEntry
+	Rewrite *Rewrite
+	Notice  *Notice
 }
 
 type View interface {
@@ -54,17 +52,17 @@ type View interface {
 }
 
 type Result struct {
-	Done      string
-	Warnings  string
-	Replaced  bool
-	Restored  bool
-	KeepPicks bool
+	Done     string
+	Warnings string
+	Replaced bool
+	Restored bool
 }
 
 type Rewrite struct {
 	Title        string
 	CommandLabel string
 	Focus        string
+	Drops        []string
 	Run          func(ctx context.Context, head Head) (Result, error)
 }
 

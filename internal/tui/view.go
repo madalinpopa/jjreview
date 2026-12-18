@@ -230,10 +230,10 @@ func (m Model) head() tab.Head {
 
 func (m Model) env(v view) tab.Env {
 	return tab.Env{
-		Layout:  m.layout(),
-		Head:    m.head(),
-		Active:  m.view == v,
-		Dropped: m.review.Picked(),
-		Lock:    m.lock(),
+		Layout: m.layout(),
+		Head:   m.head(),
+		Active: m.view == v,
+		Picked: m.review.PickedByChange(),
+		Lock:   m.lock(),
 	}
 }

@@ -125,7 +125,7 @@ func TestLogSquash_success(t *testing.T) {
 		}
 	})
 
-	t.Run("y twice drops the selected hunks", func(t *testing.T) {
+	t.Run("squashing the reviewed change asks before dropping its selected hunks", func(t *testing.T) {
 		src := squashSource()
 		m := press(t, loaded(t, src), "space", "2", "s", "y")
 		assertContains(t, view(m), "press y again to drop 1 selected hunk")
@@ -133,6 +133,17 @@ func TestLogSquash_success(t *testing.T) {
 		press(t, m, "y")
 
 		assertSquashed(t, src, []string{"commit1"}, "parentcommit")
+	})
+
+	t.Run("squashing another change does not ask", func(t *testing.T) {
+		src := squashSource()
+
+		m := press(t, loaded(t, src), "space", "2", "j", "s", "y")
+
+		assertMissing(t, view(m), "again to drop")
+		if len(src.squashes) != 1 {
+			t.Errorf("Squash() calls = %d, want 1", len(src.squashes))
+		}
 	})
 }
 

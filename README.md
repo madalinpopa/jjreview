@@ -149,8 +149,11 @@ jjr -R ~/src/app # review a repository elsewhere
 | `?` | Show all keys |
 | `q` | Quit |
 
-`q`, `W` and `@` drop the selection, so they ask you to press the key again
-first. `ctrl+c` quits immediately.
+jjr remembers the selection, the current file, the cursor and the folds of every
+change you reviewed until you quit, so you can switch to another revision or
+workspace and come back. `q` drops the selections, so it asks you to press the
+key again first; `ctrl+c` quits immediately. Abandoning or squashing a change
+drops its selection and warns first.
 
 Log tab:
 
@@ -171,7 +174,7 @@ included, contains it, ignoring case.
 | `j` / `k` | Next / previous revision |
 | `ctrl+d` / `ctrl+u` (`pgdown` / `pgup`) | Scroll half a page down / up, through long file lists too |
 | `g` / `G` (`home` / `end`) | First / last revision |
-| `enter` | Review the revision under the cursor; on the revision already under review it just switches to the review and keeps the selection, on another revision it asks before dropping selected hunks |
+| `enter` | Review the revision under the cursor; on the revision already under review it just switches to the review |
 | `l` / `h` | Show / hide the files changed by the revision |
 | `space` | Select / unselect the revision under the cursor |
 | `s` | Squash the selected revisions, or the one under the cursor, into another revision (`jj squash`); pick the destination with `j` / `k`, `y` confirms, `esc` cancels |
@@ -211,7 +214,7 @@ a minimum, such as `↑10+`. Conflicted bookmarks are marked too.
 | `j` / `k` | Next / previous bookmark |
 | `ctrl+d` / `ctrl+u` (`pgdown` / `pgup`) | Scroll half a page down / up |
 | `g` / `G` (`home` / `end`) | First / last bookmark |
-| `enter` | Review the target revision of the bookmark; on the revision already under review it just switches to the review and keeps the selection, on another revision it asks before dropping selected hunks |
+| `enter` | Review the target revision of the bookmark; on the revision already under review it just switches to the review |
 | `n` | Create a bookmark; the target defaults to the commit under review (`commit_id("…")`) |
 | `e` | Rename the bookmark or move it to another revision; a conflicted bookmark has to be resolved with `jj bookmark set` first |
 | `d` | Delete the bookmark: a box shows it and its target, `y` deletes it and any other key cancels |

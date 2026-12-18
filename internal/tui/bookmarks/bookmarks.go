@@ -38,7 +38,6 @@ type Model struct {
 	cursor   int
 	top      int
 	want     string
-	opened   bookmarkRef
 	modal    *dialog
 	deleting *jj.Bookmark
 	picker   *picker
@@ -95,13 +94,6 @@ func (b Model) SelectedName() string {
 	return ""
 }
 
-func (b Model) selectedRef() bookmarkRef {
-	if s := b.selected(); s != nil {
-		return refOf(*s)
-	}
-	return bookmarkRef{}
-}
-
 func (b Model) Ignores(tea.KeyPressMsg, tab.Env) bool {
 	return false
 }
@@ -156,8 +148,7 @@ func (b *Model) MarkStale() {
 func (b *Model) Update(msg tea.Msg, env tab.Env) (tea.Cmd, tab.Effect, bool) {
 	switch msg := msg.(type) {
 	case loadedMsg:
-		cmd, eff := b.applyList(msg, env)
-		return cmd, eff, true
+		return b.applyList(msg, env), tab.Effect{}, true
 	case savedMsg:
 		return nil, b.applySaved(msg), true
 	case pickedMsg:
@@ -168,10 +159,10 @@ func (b *Model) Update(msg tea.Msg, env tab.Env) (tea.Cmd, tab.Effect, bool) {
 	return nil, tab.Effect{}, false
 }
 
-func (b *Model) applyList(msg loadedMsg, env tab.Env) (tea.Cmd, tab.Effect) {
+func (b *Model) applyList(msg loadedMsg, env tab.Env) tea.Cmd {
 	want := cmp.Or(b.want, b.SelectedName())
 	if !b.list.Finish(msg.seq, msg.err) {
-		return nil, tab.Effect{}
+		return nil
 	}
 	b.items = msg.items
 	if i := slices.IndexFunc(b.items, func(item jj.Bookmark) bool { return item.Name == want }); i >= 0 {
@@ -182,11 +173,10 @@ func (b *Model) applyList(msg loadedMsg, env tab.Env) (tea.Cmd, tab.Effect) {
 	if !b.list.Stale() {
 		b.want = ""
 	}
-	eff := tab.Effect{Retarget: env.Active && b.selectedRef() != b.opened}
 	if b.list.Stale() && env.Active {
-		return b.Load(), eff
+		return b.Load()
 	}
-	return nil, eff
+	return nil
 }
 
 func (b *Model) Key(msg tea.KeyPressMsg, env tab.Env) (tea.Cmd, tab.Effect) {
@@ -243,10 +233,7 @@ func (b *Model) open() tab.Effect {
 	case s.CommitID == "":
 		return tab.Effect{Status: s.Name + " is conflicted: it has no single target"}
 	}
-	ref := b.selectedRef()
-	eff := tab.Effect{Open: s.CommitID, KeepArmed: ref == b.opened}
-	b.opened = ref
-	return eff
+	return tab.Effect{Open: s.CommitID}
 }
 
 func (b *Model) deleteKey(msg tea.KeyPressMsg) (tea.Cmd, tab.Effect) {
