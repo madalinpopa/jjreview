@@ -190,30 +190,3 @@ func TestLogPush_failed(t *testing.T) {
 		assertContains(t, toastText(t, m), "bookmarks changed; press P to review the push again")
 	})
 }
-
-func TestLogReset_success(t *testing.T) {
-	t.Run("R clears the selection without refreshing", func(t *testing.T) {
-		src := revisionSource()
-		m := press(t, loaded(t, src), "2", "space")
-		calls := src.logCalls
-
-		got := view(press(t, m, "R"))
-
-		assertMissing(t, got, "●", "selected")
-		if src.logCalls != calls {
-			t.Errorf("Log() calls = %d, want %d", src.logCalls, calls)
-		}
-	})
-
-	t.Run("ctrl+r refreshes the log", func(t *testing.T) {
-		src := revisionSource()
-		m := press(t, loaded(t, src), "2")
-		calls := src.logCalls
-
-		press(t, m, "ctrl+r")
-
-		if src.logCalls <= calls {
-			t.Errorf("Log() calls = %d, want more than %d", src.logCalls, calls)
-		}
-	})
-}

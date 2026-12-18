@@ -754,8 +754,8 @@ func TestHelp_success(t *testing.T) {
 
 		got := view(m)
 
-		assertContains(t, got, "Keys", "^d ^u ^e ^y", "scroll the diff half a page / a line down / up", "@", "working-copy revision", "S", "select every open hunk in the file",
-			"Z", "fold all hunks", "R", "reload the change", "open in $EDITOR", "full file / changes only", "q", "quit")
+		assertContains(t, got, "Keys", "^d ^u ^e ^y", "scroll the diff half a page / a line down / up", "@", "review or reload the working copy", "S", "select every open hunk in the file",
+			"Z", "fold all hunks", "open in $EDITOR", "full file / changes only", "q", "quit")
 	})
 
 	t.Run("lists the jump keys", func(t *testing.T) {

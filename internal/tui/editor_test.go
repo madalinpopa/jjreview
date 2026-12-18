@@ -239,10 +239,10 @@ func TestEditor_reloading(t *testing.T) {
 		src.err = nil
 		calls := src.diffCalls
 
-		m = press(t, m, "R")
+		m = press(t, m, "@")
 
 		if got := src.diffCalls; got <= calls {
-			t.Fatalf("Diff calls = %d after R, want a retry after %d", got, calls)
+			t.Fatalf("Diff calls = %d after @, want a retry after %d", got, calls)
 		}
 		got := view(m)
 		assertMissing(t, got, "reloading change…", "revision not found")

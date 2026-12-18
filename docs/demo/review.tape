@@ -96,9 +96,6 @@ Sleep 500ms
 Type "K"
 Sleep 2s
 
-Type "R"
-Sleep 1.5s
-
 Type "?"
 Sleep 2s
 Escape

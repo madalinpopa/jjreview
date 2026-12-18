@@ -285,29 +285,6 @@ func TestKey_success(t *testing.T) {
 		}
 	})
 
-	t.Run("R asks for a refresh", func(t *testing.T) {
-		t.Parallel()
-		m := loaded(t, newSource())
-
-		eff := press(&m, env(80, 10), "R")
-
-		if !eff.Refresh {
-			t.Errorf("Key(R) = %+v, want a refresh", eff)
-		}
-	})
-
-	t.Run("R while loading does not ask for another refresh", func(t *testing.T) {
-		t.Parallel()
-		m := loaded(t, newSource())
-		m.Load()
-
-		eff := press(&m, env(80, 10), "R")
-
-		if eff.Refresh {
-			t.Errorf("Key(R) while loading = %+v, want no refresh", eff)
-		}
-	})
-
 	tests := map[string]struct {
 		key     string
 		run     string
@@ -859,7 +836,7 @@ func TestHelp_success(t *testing.T) {
 		got = append(got, h.Label)
 	}
 
-	for _, want := range []string{"command", "restore", "undo", "abandon", "refresh", "show the command of the operation", "hide the command of the operation", "restore the repo to the operation (y confirms)"} {
+	for _, want := range []string{"command", "restore", "undo", "abandon", "show the command of the operation", "hide the command of the operation", "restore the repo to the operation (y confirms)"} {
 		if !slices.Contains(got, want) {
 			t.Errorf("Hints() and Help() labels = %v, missing %q", got, want)
 		}
@@ -891,7 +868,7 @@ func TestHints_success(t *testing.T) {
 	for _, h := range hints {
 		got = append(got, h.Label)
 	}
-	want := []string{"tabs", "operation", "command", "restore", "undo", "abandon", "refresh", "help"}
+	want := []string{"tabs", "operation", "command", "restore", "undo", "abandon", "help"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("Hints(tabs, help) labels = %v, want %v", got, want)
 	}

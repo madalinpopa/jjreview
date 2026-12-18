@@ -45,7 +45,7 @@ func TestReviewResolve_success(t *testing.T) {
 		"J moves to the next file":          {msg: tea.KeyPressMsg{Code: 'J', Text: "J"}, want: nextFileIntent},
 		"K moves to the previous file":      {msg: tea.KeyPressMsg{Code: 'K', Text: "K"}, want: prevFileIntent},
 		"@ loads the working copy":          {msg: tea.KeyPressMsg{Code: '@', Text: "@"}, want: workingCopyIntent},
-		"R reloads the change":              {msg: tea.KeyPressMsg{Code: 'R', Text: "R"}, want: reloadIntent},
+		"R does nothing":                    {msg: tea.KeyPressMsg{Code: 'R', Text: "R"}, want: noIntent},
 		"f toggles the full file":           {msg: tea.KeyPressMsg{Code: 'f', Text: "f"}, want: fullIntent},
 		"c opens the commit dialog":         {msg: tea.KeyPressMsg{Code: 'c', Text: "c"}, want: commitIntent},
 		"e opens the editor":                {msg: tea.KeyPressMsg{Code: 'e', Text: "e"}, want: editIntent},

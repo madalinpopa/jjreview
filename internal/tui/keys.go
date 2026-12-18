@@ -24,11 +24,8 @@ func (m *Model) reviewKey(msg tea.KeyPressMsg) tea.Cmd {
 	switch {
 	case eff.WorkingCopy:
 		if m.canLoad() {
+			m.changed = false
 			return m.loadRevision(workingCopyStep, "@")
-		}
-	case eff.Reload:
-		if m.canReload() {
-			return m.reload()
 		}
 	case eff.Edit:
 		if path, ok := m.editablePath(); ok {

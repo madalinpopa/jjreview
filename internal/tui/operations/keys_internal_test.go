@@ -30,7 +30,7 @@ func TestResolve_success(t *testing.T) {
 		"r restores":             {msg: tea.KeyPressMsg{Code: 'r', Text: "r"}, want: restoreIntent},
 		"u undoes":               {msg: tea.KeyPressMsg{Code: 'u', Text: "u"}, want: undoIntent},
 		"a abandons":             {msg: tea.KeyPressMsg{Code: 'a', Text: "a"}, want: abandonIntent},
-		"R reloads":              {msg: tea.KeyPressMsg{Code: 'R', Text: "R"}, want: reloadIntent},
+		"R does nothing":         {msg: tea.KeyPressMsg{Code: 'R', Text: "R"}, want: noIntent},
 		"y means nothing":        {msg: tea.KeyPressMsg{Code: 'y', Text: "y"}, want: noIntent},
 		"x means nothing":        {msg: tea.KeyPressMsg{Code: 'x', Text: "x"}, want: noIntent},
 	}

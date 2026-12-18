@@ -108,7 +108,7 @@ func TestRevisionNavigation_afterFailedLoad(t *testing.T) {
 }
 
 func TestRevisionNavigation_blocked(t *testing.T) {
-	for _, key := range []string{"@", "R"} {
+	for _, key := range []string{"@"} {
 		t.Run(key+" is blocked after an incomplete split", func(t *testing.T) {
 			src := revisionSource()
 			src.splitErr = fmt.Errorf("split: %w: reload failed", jj.ErrSplitIncomplete)
@@ -133,7 +133,6 @@ func TestRevisionNavigation_fullFile(t *testing.T) {
 	}{
 		"enter in the log opens another revision in changes only": {keys: reviewParent(), want: false},
 		"@ back to the working copy opens it in changes only":     {opened: reviewParent(), keys: []string{"@"}, want: false},
-		"R on the same revision keeps full file":                  {keys: []string{"R"}, want: true},
 		"@ on the working copy already shown keeps full file":     {keys: []string{"@"}, want: true},
 	}
 

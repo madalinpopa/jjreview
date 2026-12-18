@@ -480,7 +480,7 @@ func TestDiffSearch_failed(t *testing.T) {
 		m := press(t, loaded(t, src), "f")
 		m = press(t, m, findKeys("foo")...)
 		src.err = errors.New("revision not found")
-		m = press(t, m, "R")
+		m = filesChanged(t, m)
 		before := len(src.requested)
 
 		m = press(t, m, "n")

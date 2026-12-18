@@ -51,9 +51,6 @@ Type "y"
 Wait+Screen@10s /abandoned operation/
 Sleep 2.5s
 
-Type "R"
-Sleep 1.5s
-
 Type "?"
 Sleep 2s
 Escape

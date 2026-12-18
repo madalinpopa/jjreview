@@ -37,8 +37,6 @@ type keyMap struct {
 	collapse    key.Binding
 	abandon     key.Binding
 	confirm     key.Binding
-	reload      key.Binding
-	reset       key.Binding
 	fetch       key.Binding
 	push        key.Binding
 	bookmark    key.Binding
@@ -57,8 +55,6 @@ func newKeyMap() keyMap {
 		collapse:    key.NewBinding(key.WithKeys("h"), key.WithHelp("h", "hide the files of the revision")),
 		abandon:     key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "abandon the revision (y confirms)")),
 		confirm:     key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "confirm")),
-		reload:      key.NewBinding(key.WithKeys("ctrl+r"), key.WithHelp("ctrl+r", "refresh the log")),
-		reset:       key.NewBinding(key.WithKeys("R"), key.WithHelp("R", "clear the selection and hide all files")),
 		fetch:       key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "fetch from the remote")),
 		push:        key.NewBinding(key.WithKeys("P"), key.WithHelp("P", "push the bookmarks of the revision, or the change (y confirms)")),
 		bookmark:    key.NewBinding(key.WithKeys("b"), key.WithHelp("b", "create or move a bookmark to the revision")),
@@ -85,8 +81,6 @@ const (
 	collapseIntent
 	abandonIntent
 	confirmIntent
-	reloadIntent
-	resetIntent
 	fetchIntent
 	pushIntent
 	bookmarkIntent
@@ -122,10 +116,6 @@ func (k keyMap) resolve(msg tea.KeyPressMsg) intent {
 		return abandonIntent
 	case key.Matches(msg, k.confirm):
 		return confirmIntent
-	case key.Matches(msg, k.reload):
-		return reloadIntent
-	case key.Matches(msg, k.reset):
-		return resetIntent
 	case key.Matches(msg, k.fetch):
 		return fetchIntent
 	case key.Matches(msg, k.push):
@@ -530,15 +520,10 @@ func (l *Model) browseKey(in intent, env tab.Env) (tea.Cmd, tab.Effect) {
 		if e := l.selected(); e != nil {
 			return nil, tab.Effect{Pick: new(*e)}
 		}
-	case resetIntent:
-		clear(l.marked)
-		clear(l.expanded)
 	case collapseIntent:
 		if e := l.selected(); e != nil {
 			delete(l.expanded, e.CommitID)
 		}
-	case reloadIntent:
-		return nil, tab.Effect{Refresh: !l.list.Loading()}
 	}
 	return nil, tab.Effect{}
 }
@@ -951,11 +936,8 @@ func (l Model) Hints(tabs, help ui.KeyHint) []ui.KeyHint {
 		ui.Hint("push", l.keys.push),
 		ui.Hint("bookmark", l.keys.bookmark),
 	)
-	if l.filtered() {
+	if l.filtered() || len(l.marked) > 0 {
 		hints = append(hints, ui.Hint("clear", l.keys.clearSearch))
-	}
-	if len(l.marked) > 0 || len(l.expanded) > 0 {
-		hints = append(hints, ui.Hint("reset", l.keys.reset))
 	}
 	return append(hints, help)
 }
@@ -976,8 +958,6 @@ func (l Model) Help() []ui.KeyHint {
 		ui.Describe(l.keys.bookmark),
 		ui.Describe(l.keys.search),
 		ui.Describe(l.keys.clearSearch),
-		ui.Describe(l.keys.reset),
-		ui.Describe(l.keys.reload),
 	}
 }
 

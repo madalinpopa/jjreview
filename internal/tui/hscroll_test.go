@@ -209,7 +209,7 @@ func TestScroll_reset(t *testing.T) {
 	tests := map[string][]string{
 		"J and K change the file":     {"J", "K"},
 		"the file pane changes it":    {"tab", "j", "k", "tab"},
-		"R reloads the change":        {"R"},
+		"@ reloads the change":        {"@"},
 		"a commit loads the rest":     {"s", "c", "ctrl+s"},
 		"f shows the full file":       {"f"},
 		"f goes back to changes only": {"f", "l", "f"},

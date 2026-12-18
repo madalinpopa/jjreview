@@ -198,7 +198,7 @@ func TestLogAbandon_keyRepeat(t *testing.T) {
 }
 
 func TestLogAbandon_cancelled(t *testing.T) {
-	for _, k := range []string{"j", "k", "l", "esc", "R", "n"} {
+	for _, k := range []string{"j", "k", "l", "esc", "n"} {
 		t.Run(k+" cancels the confirmation", func(t *testing.T) {
 			src := revisionSource()
 
@@ -212,7 +212,7 @@ func TestLogAbandon_cancelled(t *testing.T) {
 	t.Run("a is ignored while the log refreshes", func(t *testing.T) {
 		src := revisionSource()
 		m := press(t, loaded(t, src), "2", "j")
-		m, refresh := update(t, m, keyMsg("ctrl+r"))
+		m, refresh := refreshing(t, m, src)
 
 		m = press(t, m, "a")
 
@@ -619,7 +619,7 @@ func TestLogAbandon_refreshesBookmarks(t *testing.T) {
 
 func TestOpenReviewed_workingCopyMoved(t *testing.T) {
 	for name, keys := range map[string][]string{
-		"from the log":       {"2", "R", "enter"},
+		"from the log":       {"2", "enter"},
 		"from the bookmarks": {"3", "G", "enter"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -631,8 +631,6 @@ func TestOpenReviewed_workingCopyMoved(t *testing.T) {
 
 			assertReviewTab(t, m)
 			assertContains(t, view(m), "working copy moved; press @ to review it", "1 hunk selected")
-			m = press(t, m, "R")
-			assertContains(t, view(m), "not the working copy; press @ to reload")
 			m = press(t, m, "e")
 			assertContains(t, view(m), "not the working copy; press @ to edit files")
 		})

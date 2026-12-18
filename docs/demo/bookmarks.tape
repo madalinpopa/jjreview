@@ -75,9 +75,6 @@ Type "y"
 Wait+Screen@10s /deleted fix-not-found/
 Sleep 2s
 
-Type "R"
-Sleep 1.5s
-
 Type "?"
 Sleep 2s
 Escape

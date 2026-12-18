@@ -188,7 +188,6 @@ func TestKey_requests(t *testing.T) {
 		want review.Effect
 	}{
 		"@ asks for the working copy": {key: "@", want: review.Effect{WorkingCopy: true}},
-		"R asks for a reload":         {key: "R", want: review.Effect{Reload: true}},
 		"e asks for the editor":       {key: "e", want: review.Effect{Edit: true}},
 	}
 	for name, tt := range tests {

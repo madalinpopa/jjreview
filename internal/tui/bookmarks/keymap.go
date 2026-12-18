@@ -12,7 +12,6 @@ type keyMap struct {
 	create    key.Binding
 	edit      key.Binding
 	remove    key.Binding
-	reload    key.Binding
 	cancel    key.Binding
 	confirm   key.Binding
 	nextField key.Binding
@@ -26,7 +25,6 @@ func newKeyMap() keyMap {
 		create:    key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "new bookmark on a revision")),
 		edit:      key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "edit the bookmark: rename or move it")),
 		remove:    key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete the bookmark (y confirms)")),
-		reload:    key.NewBinding(key.WithKeys("R"), key.WithHelp("R", "refresh the bookmarks")),
 		cancel:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel")),
 		confirm:   key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "confirm")),
 		nextField: key.NewBinding(key.WithKeys("tab", "shift+tab", "up", "down"), key.WithHelp("tab", "next field")),
@@ -48,7 +46,6 @@ const (
 	createIntent
 	editIntent
 	deleteIntent
-	reloadIntent
 	cancelIntent
 	confirmIntent
 	nextFieldIntent
@@ -77,8 +74,6 @@ func (k keyMap) resolve(msg tea.KeyPressMsg) intent {
 		return editIntent
 	case key.Matches(msg, k.remove):
 		return deleteIntent
-	case key.Matches(msg, k.reload):
-		return reloadIntent
 	}
 	return noIntent
 }

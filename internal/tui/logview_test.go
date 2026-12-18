@@ -66,12 +66,12 @@ func TestLogTab_success(t *testing.T) {
 		}
 	})
 
-	t.Run("ctrl+r refreshes the log", func(t *testing.T) {
+	t.Run("a jj operation refreshes the log", func(t *testing.T) {
 		src := revisionSource()
 		m := press(t, loaded(t, src), "2")
 		src.log = append(src.log, jj.LogLine{Graph: "○  ", Entry: &jj.LogEntry{ChangeID: "newnewnew000", Description: "brand new"}})
 
-		m = press(t, m, "ctrl+r")
+		m = refreshed(t, m, src)
 
 		assertContains(t, view(m), "brand new")
 		if src.logCalls != 2 {
@@ -79,10 +79,10 @@ func TestLogTab_success(t *testing.T) {
 		}
 	})
 
-	t.Run("R in the review marks the log stale", func(t *testing.T) {
+	t.Run("a reload of the review marks the log stale", func(t *testing.T) {
 		src := revisionSource()
 
-		press(t, loaded(t, src), "2", "1", "R", "2")
+		press(t, filesChanged(t, press(t, loaded(t, src), "2", "1")), "2")
 
 		if src.logCalls != 2 {
 			t.Errorf("Log() calls = %d, want 2", src.logCalls)
@@ -164,20 +164,6 @@ func TestLogTab_outdatedResponse(t *testing.T) {
 
 	assertContains(t, view(m), "fresh")
 	assertMissing(t, view(m), "child feature")
-}
-
-func TestLogTab_refreshWhileLoading(t *testing.T) {
-	src := revisionSource()
-	m := press(t, loaded(t, src), "2")
-	m, first := update(t, m, keyMsg("ctrl+r"))
-	m, second := update(t, m, keyMsg("ctrl+r"))
-
-	m = run(t, m, first)
-	run(t, m, second)
-
-	if src.logCalls != 2 {
-		t.Errorf("Log() calls = %d, want 2", src.logCalls)
-	}
 }
 
 func TestLogTab_failed(t *testing.T) {
@@ -291,7 +277,7 @@ func TestLogOpen_success(t *testing.T) {
 func TestLogRefresh_keepsReviewConfirmation(t *testing.T) {
 	src := revisionSource()
 	m := press(t, loaded(t, src), "tab", "j", "tab", "space", "2")
-	m, refresh := update(t, m, keyMsg("ctrl+r"))
+	m, refresh := refreshing(t, m, src)
 	m = press(t, m, "1", "q")
 	src.log = logLines()
 	src.log[0].Entry.CommitID = "commit2"
@@ -463,8 +449,8 @@ func TestLogView_success(t *testing.T) {
 	t.Run("help lists the log keys", func(t *testing.T) {
 		got := view(press(t, start(t, revisionSource(), nil, 120, 50), "2", "?"))
 
-		assertContains(t, got, "VIEWS", "review tab", "log tab", "review the revision", "refresh the log")
-		assertMissing(t, got, "fold all hunks")
+		assertContains(t, got, "VIEWS", "review tab", "log tab", "review the revision")
+		assertMissing(t, got, "fold all hunks", "refresh the log")
 	})
 
 	t.Run("help in the review lists the tabs", func(t *testing.T) {
@@ -604,8 +590,9 @@ func TestLogSearch_success(t *testing.T) {
 	})
 
 	t.Run("refresh keeps the filter", func(t *testing.T) {
-		m := press(t, loaded(t, revisionSource()), search("pqrs")...)
-		m = press(t, m, "enter", "R")
+		src := revisionSource()
+		m := press(t, loaded(t, src), search("pqrs")...)
+		m = refreshed(t, press(t, m, "enter"), src)
 
 		assertContains(t, view(m), "rev 1/1", "/ pqrs")
 	})
@@ -818,7 +805,7 @@ func TestLogTab_staleDuringRefresh(t *testing.T) {
 	t.Run("reloads again when the log is shown", func(t *testing.T) {
 		src := revisionSource()
 		m := press(t, loaded(t, src), "2")
-		m, refresh := update(t, m, keyMsg("ctrl+r"))
+		m, refresh := refreshing(t, m, src)
 		m = press(t, m, "1", "tab", "j", "tab", "space", "c", "ctrl+s", "2")
 
 		run(t, m, refresh)
@@ -831,7 +818,7 @@ func TestLogTab_staleDuringRefresh(t *testing.T) {
 	t.Run("stays stale while the review is shown", func(t *testing.T) {
 		src := revisionSource()
 		m := press(t, loaded(t, src), "2")
-		m, refresh := update(t, m, keyMsg("ctrl+r"))
+		m, refresh := refreshing(t, m, src)
 		m = press(t, m, "1", "tab", "j", "tab", "space", "c", "ctrl+s")
 
 		m = run(t, m, refresh)
@@ -929,7 +916,7 @@ func TestLogSearch_notLoaded(t *testing.T) {
 		m := press(t, loaded(t, src), "2")
 		src.logErr = nil
 
-		m = press(t, m, "/", "ctrl+r")
+		m = press(t, m, "/", "1", "2")
 
 		if src.logCalls != 2 {
 			t.Errorf("Log() calls = %d, want 2", src.logCalls)
@@ -979,7 +966,7 @@ func TestLogSearch_failedRefresh(t *testing.T) {
 	searchDuringFailedRefresh := func(t *testing.T, src *fakeSource) tui.Model {
 		t.Helper()
 		m := press(t, loaded(t, src), "2")
-		m, refresh := update(t, m, keyMsg("ctrl+r"))
+		m, refresh := refreshing(t, m, src)
 		m = press(t, m, "/", "c", "h", "i", "l", "d")
 		src.logErr = errors.New("jj exploded")
 		m = run(t, m, refresh)
@@ -987,11 +974,11 @@ func TestLogSearch_failedRefresh(t *testing.T) {
 		return m
 	}
 
-	t.Run("ctrl+r retries and keeps the query", func(t *testing.T) {
+	t.Run("showing the log again retries and keeps the query", func(t *testing.T) {
 		src := revisionSource()
 		m := searchDuringFailedRefresh(t, src)
 
-		m = press(t, m, "ctrl+r")
+		m = press(t, m, "1", "2")
 
 		if src.logCalls != 3 {
 			t.Errorf("Log() calls = %d, want 3", src.logCalls)

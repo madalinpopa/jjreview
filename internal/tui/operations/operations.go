@@ -32,7 +32,6 @@ type keyMap struct {
 	expand   key.Binding
 	collapse key.Binding
 	confirm  key.Binding
-	reload   key.Binding
 }
 
 type intent int
@@ -50,7 +49,6 @@ const (
 	restoreIntent
 	undoIntent
 	abandonIntent
-	reloadIntent
 	confirmIntent
 )
 
@@ -92,8 +90,6 @@ func (k keyMap) resolve(msg tea.KeyPressMsg) intent {
 		return undoIntent
 	case key.Matches(msg, k.abandon):
 		return abandonIntent
-	case key.Matches(msg, k.reload):
-		return reloadIntent
 	}
 	return noIntent
 }
@@ -114,7 +110,6 @@ func newKeyMap() keyMap {
 		expand:   key.NewBinding(key.WithKeys("l"), key.WithHelp("l", "show the command of the operation")),
 		collapse: key.NewBinding(key.WithKeys("h"), key.WithHelp("h", "hide the command of the operation")),
 		confirm:  key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "confirm")),
-		reload:   key.NewBinding(key.WithKeys("R"), key.WithHelp("R", "refresh the operations")),
 	}
 }
 
@@ -352,8 +347,6 @@ func (o *Model) Key(msg tea.KeyPressMsg, env tab.Env) (tea.Cmd, tab.Effect) {
 		}
 	case restoreIntent, undoIntent, abandonIntent:
 		return nil, o.ask(in)
-	case reloadIntent:
-		return nil, tab.Effect{Refresh: !o.list.Loading()}
 	}
 	return nil, tab.Effect{}
 }
@@ -467,7 +460,6 @@ func (o Model) Hints(tabs, help ui.KeyHint) []ui.KeyHint {
 		ui.Hint("restore", o.keys.restore),
 		ui.Hint("undo", o.keys.undo),
 		ui.Hint("abandon", o.keys.abandon),
-		ui.Hint("refresh", o.keys.reload),
 		help,
 	}
 }
@@ -486,7 +478,6 @@ func (o Model) Help() []ui.KeyHint {
 		ui.Describe(o.keys.restore),
 		ui.Describe(o.keys.undo),
 		ui.Describe(o.keys.abandon),
-		ui.Describe(o.keys.reload),
 	}
 }
 

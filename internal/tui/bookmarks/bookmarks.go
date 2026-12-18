@@ -219,8 +219,6 @@ func (b *Model) Key(msg tea.KeyPressMsg, env tab.Env) (tea.Cmd, tab.Effect) {
 		if s := b.selected(); s != nil {
 			b.deleting = new(*s)
 		}
-	case reloadIntent:
-		return nil, tab.Effect{Refresh: !b.list.Loading()}
 	}
 	return nil, tab.Effect{}
 }
@@ -292,7 +290,6 @@ func (b Model) Hints(tabs, help ui.KeyHint) []ui.KeyHint {
 		ui.Hint("new", b.keys.create),
 		ui.Hint("edit", b.keys.edit),
 		ui.Hint("delete", b.keys.remove),
-		ui.Hint("refresh", b.keys.reload),
 		help,
 	}
 }
@@ -306,7 +303,6 @@ func (b Model) Help() []ui.KeyHint {
 		ui.Describe(b.keys.create),
 		ui.Describe(b.keys.edit),
 		ui.Describe(b.keys.remove),
-		ui.Describe(b.keys.reload),
 	}
 }
 

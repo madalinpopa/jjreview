@@ -65,8 +65,8 @@ func TestZoom_success(t *testing.T) {
 		assertMissing(t, view(press(t, m, "K")), "FILES")
 	})
 
-	t.Run("R keeps the zoom", func(t *testing.T) {
-		m := press(t, onWide(t, wideSource()), "w", "R")
+	t.Run("a reload keeps the zoom", func(t *testing.T) {
+		m := filesChanged(t, press(t, onWide(t, wideSource()), "w"))
 
 		assertMissing(t, view(m), "FILES")
 		assertContains(t, view(m), "UNIFIED DIFF")

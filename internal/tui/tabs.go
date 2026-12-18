@@ -132,7 +132,7 @@ func (m *Model) applyEffect(from view, cmd tea.Cmd, eff tab.Effect) tea.Cmd {
 }
 
 func (m *Model) openCommit(commitID string) tea.Cmd {
-	if commitID == m.targetHead && !m.outdated {
+	if commitID == m.targetHead && !m.outdated && m.err == nil {
 		m.view = reviewView
 		if m.change.WorkingCopy {
 			return m.checkWorkingCopy()

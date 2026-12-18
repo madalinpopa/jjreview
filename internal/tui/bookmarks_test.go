@@ -100,12 +100,12 @@ func TestBookmarksTab_success(t *testing.T) {
 		assertContains(t, lineWith(t, got, "@ kxyzabcd"), "1 Review", "2 Log", "3 Bookmarks")
 	})
 
-	t.Run("R refreshes the bookmarks", func(t *testing.T) {
+	t.Run("a jj operation refreshes the bookmarks", func(t *testing.T) {
 		src := bookmarkSource()
 		m := press(t, loaded(t, src), "3")
 		src.bookmarks = append(src.bookmarks, jj.Bookmark{Name: "zeta", ChangeID: "zetazetazeta", CommitID: "zetacommit", Description: "brand new"})
 
-		m = press(t, m, "R")
+		m = refreshed(t, m, src)
 
 		assertContains(t, view(m), "zeta", "brand new")
 		if src.bmCalls != 2 {
@@ -124,10 +124,10 @@ func TestBookmarksTab_success(t *testing.T) {
 		}
 	})
 
-	t.Run("R in the review marks the bookmarks stale", func(t *testing.T) {
+	t.Run("a reload of the review marks the bookmarks stale", func(t *testing.T) {
 		src := bookmarkSource()
 
-		press(t, loaded(t, src), "3", "1", "R", "3")
+		press(t, filesChanged(t, press(t, loaded(t, src), "3", "1")), "3")
 
 		if src.bmCalls != 2 {
 			t.Errorf("Bookmarks() calls = %d, want 2", src.bmCalls)
@@ -144,28 +144,11 @@ func TestBookmarksTab_success(t *testing.T) {
 		}
 	})
 
-	t.Run("ctrl+r in the log marks the bookmarks stale", func(t *testing.T) {
+	t.Run("refreshing the bookmarks keeps the review selection", func(t *testing.T) {
 		src := bookmarkSource()
+		m := press(t, loaded(t, src), "tab", "j", "tab", "space", "3")
 
-		press(t, loaded(t, src), "3", "2", "ctrl+r", "3")
-
-		if src.bmCalls != 2 {
-			t.Errorf("Bookmarks() calls = %d, want 2", src.bmCalls)
-		}
-	})
-
-	t.Run("R in the bookmarks marks the log stale", func(t *testing.T) {
-		src := bookmarkSource()
-
-		press(t, loaded(t, src), "2", "3", "R", "2")
-
-		if src.logCalls != 2 {
-			t.Errorf("Log() calls = %d, want 2", src.logCalls)
-		}
-	})
-
-	t.Run("R in the bookmarks keeps the review selection", func(t *testing.T) {
-		m := press(t, loaded(t, bookmarkSource()), "tab", "j", "tab", "space", "3", "R", "1")
+		m = press(t, refreshed(t, m, src), "1")
 
 		assertContains(t, view(m), "1 hunk selected")
 	})
@@ -229,7 +212,7 @@ func TestBookmarksView_success(t *testing.T) {
 		m := press(t, loaded(t, src), "3")
 		src.bookmarks[0] = jj.Bookmark{Name: "feature", ChangeID: "pqrsparent00", CommitID: "parentcommit", Description: "parent\n"}
 
-		line := lineWith(t, view(press(t, m, "R")), " feature ")
+		line := lineWith(t, view(refreshed(t, m, src)), " feature ")
 
 		assertContains(t, line, "pqrspare", "parentco", "parent")
 		assertMissing(t, line, "childcom", "origin")
@@ -276,7 +259,6 @@ func TestBookmarksCursor_success(t *testing.T) {
 		"g moves to the first bookmark":  {keys: []string{"3", "G", "g"}, want: "feature"},
 		"ctrl+d moves half a page down":  {keys: []string{"3", "ctrl+d"}, want: "todo"},
 		"ctrl+u moves half a page up":    {keys: []string{"3", "G", "ctrl+u"}, want: "feature"},
-		"refreshing keeps the bookmark":  {keys: []string{"3", "j", "R"}, want: "main"},
 		"the cursor survives a tab trip": {keys: []string{"3", "j", "1", "3"}, want: "main"},
 	}
 	for name, tt := range tests {
@@ -287,6 +269,16 @@ func TestBookmarksCursor_success(t *testing.T) {
 				t.Errorf("BookmarkCursor() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestBookmarksCursor_refresh(t *testing.T) {
+	src := bookmarkSource()
+
+	m := refreshed(t, press(t, loaded(t, src), "3", "j"), src)
+
+	if got := m.BookmarkCursor(); got != "main" {
+		t.Errorf("BookmarkCursor() = %q, want main", got)
 	}
 }
 
@@ -816,7 +808,7 @@ func TestBookmarkDelete_confirmationFollowsTheTarget(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			src := bookmarkSource()
 			m := press(t, loaded(t, src), tt.keys...)
-			m, refresh := update(t, m, keyMsg("R"))
+			m, refresh := refreshing(t, m, src)
 			m = press(t, m, "d")
 			tt.change(src)
 			m = run(t, m, refresh)
@@ -1119,7 +1111,7 @@ func TestBookmarkCreate_hiddenTarget(t *testing.T) {
 
 	m = press(t, typeText(t, m, "topic"), "enter")
 
-	assertContains(t, boxText(t, view(m), "New bookmark"), "is no longer visible; press R in", "the review or choose another revision")
+	assertContains(t, boxText(t, view(m), "New bookmark"), "is no longer visible; press @ in", "the review or choose another revision")
 	assertBookmarks(t, src, "feature=childcommit", "main=parentcommit", "split=", "todo=commit1")
 }
 

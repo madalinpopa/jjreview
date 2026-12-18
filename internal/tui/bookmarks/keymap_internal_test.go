@@ -45,7 +45,6 @@ func TestResolve_success(t *testing.T) {
 		"n creates":              {msg: text("n"), want: createIntent},
 		"e edits":                {msg: text("e"), want: editIntent},
 		"d deletes":              {msg: text("d"), want: deleteIntent},
-		"R reloads":              {msg: text("R"), want: reloadIntent},
 		"esc means nothing":      {msg: code(tea.KeyEscape), want: noIntent},
 		"y means nothing":        {msg: text("y"), want: noIntent},
 		"other keys do nothing":  {msg: text("x"), want: noIntent},
@@ -145,7 +144,7 @@ func TestResolvePicker_success(t *testing.T) {
 		"ctrl+d does not page":      {msg: ctrl('d'), want: noIntent},
 		"n does not create":         {msg: text("n"), want: noIntent},
 		"d does not delete":         {msg: text("d"), want: noIntent},
-		"R does not reload":         {msg: text("R"), want: noIntent},
+		"R does nothing":            {msg: text("R"), want: noIntent},
 		"other keys do nothing":     {msg: text("x"), want: noIntent},
 		"tab does not switch field": {msg: code(tea.KeyTab), want: noIntent},
 	}

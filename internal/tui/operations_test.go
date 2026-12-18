@@ -157,10 +157,10 @@ func TestOperationsTab_success(t *testing.T) {
 		assertContains(t, view(m), "● 1")
 	})
 
-	t.Run("R refreshes the operations", func(t *testing.T) {
+	t.Run("a jj operation refreshes the operations", func(t *testing.T) {
 		src := operationSource()
 
-		press(t, loaded(t, src), "4", "R")
+		refreshed(t, press(t, loaded(t, src), "4"), src)
 
 		if src.opsCalls != 2 {
 			t.Errorf("Operations() calls = %d, want 2", src.opsCalls)
@@ -204,7 +204,9 @@ func TestOperationsTab_success(t *testing.T) {
 	})
 
 	t.Run("an expanded command stays open after a refresh", func(t *testing.T) {
-		m := press(t, loaded(t, operationSource()), "4", "j", "j", "l", "R")
+		src := operationSource()
+
+		m := refreshed(t, press(t, loaded(t, src), "4", "j", "j", "l"), src)
 
 		assertContains(t, view(m), "jj new")
 	})

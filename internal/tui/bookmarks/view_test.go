@@ -134,7 +134,7 @@ func TestHints_success(t *testing.T) {
 	for i, h := range got {
 		labels[i] = h.Label
 	}
-	want := []string{"tabs", "bookmark", "review", "new", "edit", "delete", "refresh", "help"}
+	want := []string{"tabs", "bookmark", "review", "new", "edit", "delete", "help"}
 	if !slices.Equal(labels, want) {
 		t.Errorf("Hints() labels = %v, want %v", labels, want)
 	}

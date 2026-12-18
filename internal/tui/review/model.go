@@ -35,7 +35,6 @@ type Env struct {
 type Effect struct {
 	Status      string
 	WorkingCopy bool
-	Reload      bool
 	Edit        bool
 	Committed   *Committed
 	Copied      *Copied

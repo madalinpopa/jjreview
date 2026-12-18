@@ -27,17 +27,6 @@ func load(ctx context.Context, src Source, rev string) tea.Cmd {
 	}
 }
 
-func (m *Model) canReload() bool {
-	if !m.canLoad() {
-		return false
-	}
-	if m.err == nil && !m.change.WorkingCopy {
-		m.status = "not the working copy; press @ to reload"
-		return false
-	}
-	return true
-}
-
 func (m *Model) reload() tea.Cmd {
 	m.reloading = true
 	m.changed = false

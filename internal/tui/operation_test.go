@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/madalinpopa/jjreview/internal/diff"
 	"github.com/madalinpopa/jjreview/internal/jj"
 	"github.com/madalinpopa/jjreview/internal/tui"
@@ -14,6 +16,19 @@ func operationsChanged(t *testing.T, m tui.Model) tui.Model {
 	t.Helper()
 	m, cmd := update(t, m, tui.OperationsChangedMsg{})
 	return run(t, m, cmd)
+}
+
+func refreshing(t *testing.T, m tui.Model, src *fakeSource) (tui.Model, tea.Cmd) {
+	t.Helper()
+	src.op += "+"
+	m, check := update(t, m, tui.OperationsChangedMsg{})
+	return update(t, m, check())
+}
+
+func refreshed(t *testing.T, m tui.Model, src *fakeSource) tui.Model {
+	t.Helper()
+	m, refresh := refreshing(t, m, src)
+	return run(t, m, refresh)
 }
 
 func tracedSource() *fakeSource {

@@ -211,7 +211,7 @@ func (b *Model) save() tea.Cmd {
 func resolveTarget(ctx context.Context, src Source, target string) (string, error) {
 	c, err := src.Change(ctx, jj.VisibleRevset(target))
 	if errors.Is(err, jj.ErrNoRevision) {
-		return "", fmt.Errorf("%s is no longer visible; press R in the review or choose another revision", target)
+		return "", fmt.Errorf("%s is no longer visible; press @ in the review or choose another revision", target)
 	}
 	if err != nil {
 		return "", fmt.Errorf("resolve %s: %w", target, err)

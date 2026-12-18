@@ -68,7 +68,11 @@ Type "j"
 Sleep 600ms
 Type "l"
 Sleep 1.5s
-Type "R"
+Type "h"
+Sleep 600ms
+Type "k"
+Sleep 600ms
+Type "h"
 Sleep 1.5s
 
 Type "g"
@@ -104,9 +108,6 @@ Sleep 2.5s
 Type "y"
 Wait+Screen@30s /pushed/
 Sleep 2.5s
-
-Ctrl+R
-Sleep 1.5s
 
 Type "?"
 Sleep 2s

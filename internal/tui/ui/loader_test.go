@@ -30,7 +30,7 @@ func TestLoader_success(t *testing.T) {
 		}
 	})
 
-	t.Run("accepts the latest load and keeps its error", func(t *testing.T) {
+	t.Run("accepts the latest load, keeps its error and is due again", func(t *testing.T) {
 		t.Parallel()
 		var l ui.Loader
 		errLoad := errors.New("boom")
@@ -38,8 +38,8 @@ func TestLoader_success(t *testing.T) {
 
 		ok := l.Finish(seq, errLoad)
 
-		if !ok || l.Loading() || !l.Loaded() || !errors.Is(l.Err(), errLoad) || l.Due() {
-			t.Errorf("Finish = %v, Loading %v, Loaded %v, Err %v, Due %v; want true, false, true, %v, false", ok, l.Loading(), l.Loaded(), l.Err(), l.Due(), errLoad)
+		if !ok || l.Loading() || !l.Loaded() || !errors.Is(l.Err(), errLoad) || !l.Due() {
+			t.Errorf("Finish = %v, Loading %v, Loaded %v, Err %v, Due %v; want true, false, true, %v, true", ok, l.Loading(), l.Loaded(), l.Err(), l.Due(), errLoad)
 		}
 	})
 

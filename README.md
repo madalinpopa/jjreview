@@ -127,7 +127,7 @@ jjr -R ~/src/app # review a repository elsewhere
 | `J` / `K` | Next / previous file from either pane |
 | `h` / `l` | Scroll the diff left / right by 8 columns; a new file starts at the first column again |
 | `w` | Zoom the diff pane to the full width and hide the file pane, or zoom back out; `tab` also zooms out and focuses the file pane |
-| `@` | Go back to the working-copy revision |
+| `@` | Review the working copy; when it is already under review, reload it and the other tabs, keeping the selection |
 | `/` | Search the diff; `enter` jumps to the first match from the cursor on, `esc` cancels |
 | `n` / `N` | Next / previous match; past the last match of a file they move on to the next file with one and wrap around at the ends |
 | `esc` | Clear the search; while a line range is open it cancels the range instead |
@@ -141,7 +141,6 @@ jjr -R ~/src/app # review a repository elsewhere
 | `d` | Show or hide the removed lines of the hunk under the cursor |
 | `D` | Show or hide the removed lines of every hunk in the file |
 | `c` | Commit the selection |
-| `R` | Reload the working copy; jjr also reloads it on its own when tracked files change |
 | `e` | Edit the current file in `$VISUAL` / `$EDITOR` (default `vi`); working copy only |
 | `f` | Switch between changes only and the full file |
 | `W` | Switch to another workspace and review its working copy |
@@ -184,8 +183,6 @@ included, contains it, ignoring case.
 | `b` | Create a bookmark on the revision under the cursor, or move an existing one to it (`jj bookmark move`); `y` allows a backwards or sideways move |
 | `/` | Search by change ID, commit ID or description; `enter` keeps the filter |
 | `esc` | Clear the search, or the selection |
-| `R` | Clear the selection and hide all files |
-| `ctrl+r` | Refresh the log |
 | `W` | Switch to another workspace and review its working copy |
 | `x` | Dismiss the notification of a finished command |
 | `?` | Show all keys |
@@ -218,7 +215,6 @@ a minimum, such as `↑10+`. Conflicted bookmarks are marked too.
 | `n` | Create a bookmark; the target defaults to the commit under review (`commit_id("…")`) |
 | `e` | Rename the bookmark or move it to another revision; a conflicted bookmark has to be resolved with `jj bookmark set` first |
 | `d` | Delete the bookmark: a box shows it and its target, `y` deletes it and any other key cancels |
-| `R` | Refresh the bookmarks |
 | `W` | Switch to another workspace and review its working copy |
 | `x` | Dismiss the notification of a finished command |
 | `?` | Show all keys |
@@ -258,7 +254,6 @@ current operation; snapshots and the root operation are dimmed.
 | `r` | Restore the repo to its state after the operation (`jj op restore`); `y` confirms |
 | `u` | Undo the operation by applying its inverse (`jj op revert`); `y` confirms |
 | `a` | Abandon the operation from the history (`jj op abandon`); the repo is unchanged; `y` confirms |
-| `R` | Refresh the operations |
 | `W` | Switch to another workspace and review its working copy |
 | `x` | Dismiss the notification of a finished command |
 | `?` | Show all keys |

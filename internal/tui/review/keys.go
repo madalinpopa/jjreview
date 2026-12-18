@@ -73,8 +73,6 @@ func (m *Model) Key(msg tea.KeyPressMsg, env Env) (tea.Cmd, Effect) {
 		return m.jumpFile(env, -1), Effect{}
 	case workingCopyIntent:
 		return nil, Effect{WorkingCopy: true}
-	case reloadIntent:
-		return nil, Effect{Reload: true}
 	case editIntent:
 		return nil, Effect{Edit: true}
 	case fullIntent:

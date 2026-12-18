@@ -9,7 +9,7 @@ type Loader struct {
 }
 
 func (l Loader) Due() bool {
-	return !l.loading && (!l.loaded || l.stale)
+	return !l.loading && (!l.loaded || l.stale || l.err != nil)
 }
 
 func (l *Loader) Begin() int {

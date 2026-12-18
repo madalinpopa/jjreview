@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/madalinpopa/jjreview/internal/diff"
 	"github.com/madalinpopa/jjreview/internal/jj"
 	"github.com/madalinpopa/jjreview/internal/tui/logview"
 	"github.com/madalinpopa/jjreview/internal/tui/tab"
@@ -219,36 +218,10 @@ func TestPush_cancelled(t *testing.T) {
 	})
 }
 
-func TestReset_success(t *testing.T) {
-	t.Parallel()
-
-	t.Run("R clears the selection and folds every revision", func(t *testing.T) {
-		t.Parallel()
-		m := loaded(t, &fakeSource{lines: stack(), files: []diff.File{{NewPath: "a.go"}}})
-		keys(&m, "space", "l", "j", "l")
-
-		fx := keys(&m, "R")
-
-		got := m.View(env(true))
-		if fx.Refresh || strings.Contains(got, "●") || strings.Contains(got, "selected") || strings.Contains(got, "loading…") {
-			t.Errorf("Key(R) = %+v, View() = %q, want no refresh, no selection and no open files", fx, got)
-		}
-	})
-
-	t.Run("ctrl+r refreshes the log", func(t *testing.T) {
-		t.Parallel()
-		m := loaded(t, &fakeSource{lines: stack()})
-
-		if fx := keys(&m, "ctrl+r"); !fx.Refresh {
-			t.Errorf("Key(ctrl+r) = %+v, want a refresh", fx)
-		}
-	})
-}
-
 func TestHints_success(t *testing.T) {
 	t.Parallel()
 
-	t.Run("lists fetch and push without squash or reset", func(t *testing.T) {
+	t.Run("lists fetch and push without squash", func(t *testing.T) {
 		t.Parallel()
 		m := loaded(t, &fakeSource{lines: stack()})
 
@@ -259,48 +232,22 @@ func TestHints_success(t *testing.T) {
 				t.Errorf("Hints() = %v, want %q", got, want)
 			}
 		}
-		for _, missing := range []string{"s squash", "R reset", "ctrl+r refresh"} {
+		for _, missing := range []string{"s squash"} {
 			if slices.Contains(got, missing) {
 				t.Errorf("Hints() = %v, want no %q", got, missing)
 			}
 		}
 	})
 
-	t.Run("a selection adds squash and reset", func(t *testing.T) {
+	t.Run("a selection adds squash and clear", func(t *testing.T) {
 		t.Parallel()
 		m := loaded(t, &fakeSource{lines: stack()})
 
 		keys(&m, "space")
 
 		got := labels(m)
-		if !slices.Contains(got, "s squash") || !slices.Contains(got, "R reset") {
-			t.Errorf("Hints() = %v, want squash and reset", got)
-		}
-	})
-
-	t.Run("open files add reset", func(t *testing.T) {
-		t.Parallel()
-		m := loaded(t, &fakeSource{lines: stack()})
-
-		keys(&m, "l")
-
-		got := labels(m)
-		if !slices.Contains(got, "R reset") || slices.Contains(got, "s squash") {
-			t.Errorf("Hints() = %v, want reset without squash", got)
-		}
-	})
-
-	t.Run("open files of a commit that left the log drop reset", func(t *testing.T) {
-		t.Parallel()
-		src := &fakeSource{lines: stack()}
-		m := loaded(t, src)
-		keys(&m, "l")
-		src.lines = stack()[1:]
-
-		m.Update(run(t, m.Load()), env(true))
-
-		if got := labels(m); slices.Contains(got, "R reset") {
-			t.Errorf("Hints() = %v, want no reset", got)
+		if !slices.Contains(got, "s squash") || !slices.Contains(got, "esc clear") {
+			t.Errorf("Hints() = %v, want squash and clear", got)
 		}
 	})
 }

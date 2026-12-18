@@ -71,29 +71,20 @@ func TestDiscard_load(t *testing.T) {
 		assertContains(t, view(m), "@ pqrspare", "1 hunk selected")
 	})
 
-	t.Run("R keeps the selected hunks and loads at once", func(t *testing.T) {
+	t.Run("@ on the working copy keeps the selected hunks, the file and the cursor", func(t *testing.T) {
 		src := revisionSource()
-		m := press(t, loaded(t, src), "space")
-		calls := len(src.changeRevs)
+		m := press(t, loaded(t, src), "tab", "j", "tab", "space", "j")
+		calls, cursor := len(src.changeRevs), m.Cursor()
 
-		m = press(t, m, "R")
+		m = press(t, m, "@")
 
 		if got := len(src.changeRevs); got != calls+1 {
 			t.Errorf("Change() calls = %d, want %d", got, calls+1)
+		}
+		if m.CurrentFile() != "src/main.go" || m.Cursor() != cursor {
+			t.Errorf("CurrentFile() = %q, Cursor() = %d, want src/main.go and %d", m.CurrentFile(), m.Cursor(), cursor)
 		}
 		assertContains(t, view(m), "1 hunk selected")
-	})
-
-	t.Run("loads at once without selected hunks", func(t *testing.T) {
-		src := revisionSource()
-		m := loaded(t, src)
-		calls := len(src.changeRevs)
-
-		press(t, m, "R")
-
-		if got := len(src.changeRevs); got != calls+1 {
-			t.Errorf("Change() calls = %d, want %d", got, calls+1)
-		}
 	})
 }
 

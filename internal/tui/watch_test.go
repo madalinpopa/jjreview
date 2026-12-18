@@ -111,15 +111,15 @@ func TestFilesChanged_success(t *testing.T) {
 		}
 	})
 
-	t.Run("R clears the pending change", func(t *testing.T) {
+	t.Run("@ clears the pending change", func(t *testing.T) {
 		src := newSource()
 		m := filesChanged(t, press(t, loaded(t, src), "tab", "j", "tab", "v"))
 		loads := len(src.changeRevs)
 
-		press(t, m, "R")
+		press(t, m, "@")
 
 		if got := len(src.changeRevs) - loads; got != 1 {
-			t.Errorf("Change() calls after R = %d, want 1", got)
+			t.Errorf("Change() calls after @ = %d, want 1", got)
 		}
 	})
 
@@ -143,7 +143,7 @@ func TestFilesChanged_success(t *testing.T) {
 	t.Run("reloads once a change arrives during a load", func(t *testing.T) {
 		src := newSource()
 		m := loaded(t, src)
-		m, reload := update(t, m, keyMsg("R"))
+		m, reload := update(t, m, tui.FilesChangedMsg{})
 		stale := reload()
 		src.files = append(src.files, diff.File{OldPath: "notes.txt", NewPath: "notes.txt", Binary: true})
 

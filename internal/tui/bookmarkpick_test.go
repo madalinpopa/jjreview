@@ -164,7 +164,7 @@ func TestLogBookmarkBackwards_cancelled(t *testing.T) {
 func TestLogBookmarkStale_success(t *testing.T) {
 	t.Run("the list cannot be chosen from until the bookmarks reload", func(t *testing.T) {
 		src := bookmarkSource()
-		m := press(t, loaded(t, src), "3", "2", "ctrl+r")
+		m := refreshed(t, press(t, loaded(t, src), "3", "2"), src)
 		src.bookmarks = slices.Insert(src.bookmarks, 0, jj.Bookmark{Name: "alpha", ChangeID: "zzzzroot0000", CommitID: "rootcommit"})
 
 		m, reload := update(t, m, keyMsg("b"))

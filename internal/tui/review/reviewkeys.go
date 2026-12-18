@@ -29,7 +29,6 @@ type keyMap struct {
 	foldAll     key.Binding
 	removed     key.Binding
 	removedAll  key.Binding
-	reload      key.Binding
 	edit        key.Binding
 	full        key.Binding
 	scrollLeft  key.Binding
@@ -62,7 +61,7 @@ func newKeyMap() keyMap {
 		prevHunk:    key.NewBinding(key.WithKeys("["), key.WithHelp("[", "previous hunk")),
 		nextFile:    key.NewBinding(key.WithKeys("J"), key.WithHelp("J", "next file")),
 		prevFile:    key.NewBinding(key.WithKeys("K"), key.WithHelp("K", "previous file")),
-		workingCopy: key.NewBinding(key.WithKeys("@"), key.WithHelp("@", "working-copy revision")),
+		workingCopy: key.NewBinding(key.WithKeys("@"), key.WithHelp("@", "review or reload the working copy")),
 		selectLine:  key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "select the line")),
 		selectRange: key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "a range of lines")),
 		cancelRange: key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel the range")),
@@ -75,7 +74,6 @@ func newKeyMap() keyMap {
 		foldAll:     key.NewBinding(key.WithKeys("Z"), key.WithHelp("Z", "fold all hunks")),
 		removed:     key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "show removed lines of the hunk")),
 		removedAll:  key.NewBinding(key.WithKeys("D"), key.WithHelp("D", "show removed lines of all hunks")),
-		reload:      key.NewBinding(key.WithKeys("R"), key.WithHelp("R", "reload the change")),
 		edit:        key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "open in $EDITOR")),
 		full:        key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "full file / changes only")),
 		scrollLeft:  key.NewBinding(key.WithKeys("h"), key.WithHelp("h", "scroll the diff left")),
@@ -167,7 +165,7 @@ func (m Model) Help(c jj.Change) ([]HelpSection, []ui.KeyHint) {
 	}
 	var other []ui.KeyHint
 	if c.WorkingCopy {
-		other = append(other, ui.Describe(k.reload), ui.Describe(k.edit))
+		other = append(other, ui.Describe(k.edit))
 	}
 	return sections, append(other, ui.Describe(k.full))
 }
@@ -201,7 +199,6 @@ func Bindings() map[string]key.Binding {
 		"foldAll":     k.foldAll,
 		"removed":     k.removed,
 		"removedAll":  k.removedAll,
-		"reload":      k.reload,
 		"edit":        k.edit,
 		"full":        k.full,
 		"scrollLeft":  k.scrollLeft,
@@ -229,7 +226,6 @@ const (
 	nextFileIntent
 	prevFileIntent
 	workingCopyIntent
-	reloadIntent
 	fullIntent
 	commitIntent
 	editIntent
@@ -284,8 +280,6 @@ func (k keyMap) resolve(msg tea.KeyPressMsg) intent {
 		return prevFileIntent
 	case key.Matches(msg, k.workingCopy):
 		return workingCopyIntent
-	case key.Matches(msg, k.reload):
-		return reloadIntent
 	case key.Matches(msg, k.full):
 		return fullIntent
 	case key.Matches(msg, k.commit):
