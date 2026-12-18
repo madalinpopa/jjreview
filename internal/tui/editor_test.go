@@ -199,7 +199,7 @@ func TestEditor_reloading(t *testing.T) {
 	t.Run("c opens the commit modal again after an editor error", func(t *testing.T) {
 		var opened []string
 		m := withEditor(answered(t, press(t, loaded(t, newSource()), "tab", "j", "tab", "space")), &opened)
-		m = press(t, m, "e", "e")
+		m = press(t, m, "e")
 		m, _ = update(t, m, tui.EditorFinishedMsg{Err: errors.New("exit status 2")})
 
 		m = press(t, m, "c")
@@ -212,7 +212,7 @@ func TestEditor_reloading(t *testing.T) {
 	t.Run("c pressed during the reload waits for it", func(t *testing.T) {
 		var opened []string
 		m := withEditor(answered(t, press(t, loaded(t, newSource()), "tab", "j", "tab", "space")), &opened)
-		m = press(t, m, "e", "e")
+		m = press(t, m, "e")
 		m, reload := update(t, m, tui.EditorFinishedMsg{})
 
 		m = press(t, m, "c")
@@ -221,7 +221,7 @@ func TestEditor_reloading(t *testing.T) {
 			t.Fatal("ModalOpen() = true during reload, want false")
 		}
 
-		m = press(t, run(t, m, reload), "space", "c")
+		m = press(t, run(t, m, reload), "c")
 
 		if !m.ModalOpen() {
 			t.Error("ModalOpen() = false after reload, want true")
@@ -232,14 +232,14 @@ func TestEditor_reloading(t *testing.T) {
 		var opened []string
 		src := newSource()
 		m := withEditor(answered(t, press(t, loaded(t, src), "tab", "j", "tab", "space")), &opened)
-		m = press(t, m, "e", "e")
+		m = press(t, m, "e")
 		m, reload := update(t, m, tui.EditorFinishedMsg{})
 		src.err = errors.New("revision not found")
 		m = run(t, m, reload)
 		src.err = nil
 		calls := src.diffCalls
 
-		m = press(t, m, "R", "R")
+		m = press(t, m, "R")
 
 		if got := src.diffCalls; got <= calls {
 			t.Fatalf("Diff calls = %d after R, want a retry after %d", got, calls)

@@ -172,6 +172,7 @@ func parseMode(s string) (string, error) {
 
 func parseIndex(f *File, s string) error {
 	fields := strings.Split(s, " ")
+	f.OldHash, f.NewHash, _ = strings.Cut(fields[0], "..")
 	switch len(fields) {
 	case 1:
 		return nil

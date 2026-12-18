@@ -83,7 +83,7 @@ func TestReload_workingCopyMoved(t *testing.T) {
 
 func TestReload_reloading(t *testing.T) {
 	t.Run("c does not open the commit modal until the reload arrives", func(t *testing.T) {
-		m := press(t, loaded(t, newSource()), "tab", "j", "tab", "space", "R")
+		m := press(t, loaded(t, newSource()), "tab", "j", "tab", "space")
 		m, reload := update(t, m, keyMsg("R"))
 
 		m = press(t, m, "c")
@@ -93,7 +93,7 @@ func TestReload_reloading(t *testing.T) {
 		}
 		assertContains(t, view(m), "reloading change…")
 
-		m = press(t, run(t, m, reload), "space", "c")
+		m = press(t, run(t, m, reload), "c")
 
 		if !m.ModalOpen() {
 			t.Error("ModalOpen() = false after reload, want true")

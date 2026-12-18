@@ -109,17 +109,17 @@ func (m *Model) applyRewritten(msg rewrittenMsg) tea.Cmd {
 		m.status = joinStatus(status, msg.step.failure(err))
 		return tea.Batch(done, m.refreshAfterRewrite())
 	}
-	held := m.review.Hold()
 	if msg.step == workingCopyStep {
 		m.review.Reset()
 	} else if file, ok := m.review.CurrentFile(); ok {
 		m.reloadPath = file.Path()
 	}
-	cmd := m.applyLoad(msg.loaded)
-	if msg.keepPicks && msg.step == reviewedStep && !msg.loaded.moved {
-		m.review.KeepPicks(held)
+	if !msg.keepPicks {
+		m.review.Unpick()
 	}
-	m.status = status
+	m.status = ""
+	cmd := m.applyLoad(msg.loaded)
+	m.status = joinStatus(status, m.status)
 	return tea.Batch(done, cmd, m.refreshAfterRewrite())
 }
 

@@ -2,11 +2,20 @@ package diff_test
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/madalinpopa/jjreview/internal/diff"
 )
+
+func withoutHashes(files []diff.File) []diff.File {
+	out := slices.Clone(files)
+	for i := range out {
+		out[i].OldHash, out[i].NewHash = "", ""
+	}
+	return out
+}
 
 func TestFormat_roundTripFixtures(t *testing.T) {
 	for _, name := range []string{"jj.diff", "jj_newline.diff", "jj_modes.diff", "jj_paths.diff", "git_extended.diff"} {
@@ -18,7 +27,7 @@ func TestFormat_roundTripFixtures(t *testing.T) {
 				t.Fatalf("Parse(Format()) error = %v", err)
 			}
 
-			if !reflect.DeepEqual(got, files) {
+			if files = withoutHashes(files); !reflect.DeepEqual(withoutHashes(got), files) {
 				t.Errorf("Parse(Format()) = %+v, want %+v", got, files)
 			}
 		})

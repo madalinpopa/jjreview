@@ -49,8 +49,7 @@ func TestDiscard_quit(t *testing.T) {
 }
 
 func TestDiscard_load(t *testing.T) {
-	for _, tc := range []struct{ k, label string }{{"@", "@"}, {"R", "R"}} {
-		k, label := tc.k, tc.label
+	for _, k := range []string{"@"} {
 		t.Run(k+" with selected hunks asks before loading", func(t *testing.T) {
 			src := revisionSource()
 			m := press(t, loaded(t, src), "space")
@@ -61,7 +60,7 @@ func TestDiscard_load(t *testing.T) {
 			if got := len(src.changeRevs); got != calls {
 				t.Fatalf("Change() calls = %d after one %s, want %d", got, k, calls)
 			}
-			assertContains(t, view(m), "press "+label+" again to drop 1 selected hunk", "1 hunk selected")
+			assertContains(t, view(m), "press "+k+" again to drop 1 selected hunk", "1 hunk selected")
 
 			m = press(t, m, k)
 
@@ -71,6 +70,19 @@ func TestDiscard_load(t *testing.T) {
 			assertContains(t, view(m), "nothing selected")
 		})
 	}
+
+	t.Run("R keeps the selected hunks and loads at once", func(t *testing.T) {
+		src := revisionSource()
+		m := press(t, loaded(t, src), "space")
+		calls := len(src.changeRevs)
+
+		m = press(t, m, "R")
+
+		if got := len(src.changeRevs); got != calls+1 {
+			t.Errorf("Change() calls = %d, want %d", got, calls+1)
+		}
+		assertContains(t, view(m), "1 hunk selected")
+	})
 
 	t.Run("loads at once without selected hunks", func(t *testing.T) {
 		src := revisionSource()
@@ -86,22 +98,18 @@ func TestDiscard_load(t *testing.T) {
 }
 
 func TestDiscard_edit(t *testing.T) {
-	t.Run("e with selected hunks asks before opening the editor", func(t *testing.T) {
+	t.Run("e with selected hunks opens the editor and keeps them", func(t *testing.T) {
 		var opened []string
 		m := withEditor(answered(t, press(t, loaded(t, newSource()), "space")), &opened)
 
 		m = press(t, m, "e")
-
-		if len(opened) != 0 {
-			t.Fatalf("opened = %v after one e, want nothing", opened)
-		}
-		assertContains(t, view(m), "press e again to drop 1 selected hunk")
-
-		press(t, m, "e")
+		m, reload := update(t, m, tui.EditorFinishedMsg{})
+		m = run(t, m, reload)
 
 		if len(opened) != 1 {
-			t.Errorf("opened = %v after two e, want one file", opened)
+			t.Errorf("opened = %v after one e, want one file", opened)
 		}
+		assertContains(t, view(m), "1 hunk selected")
 	})
 
 	t.Run("e where editing is impossible does not ask", func(t *testing.T) {

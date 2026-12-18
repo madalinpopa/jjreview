@@ -140,30 +140,16 @@ func TestLoad_keepsFoldsUnlessReset(t *testing.T) {
 	}
 }
 
-func TestKeepPicks_success(t *testing.T) {
+func TestUnpick_success(t *testing.T) {
 	t.Parallel()
-	tests := map[string]struct {
-		next []diff.File
-		want int
-	}{
-		"keeps the picks of the same files": {next: files(), want: 1},
-		"drops the picks of other files":    {next: []diff.File{file("a.go", hunk(3, "a"))}, want: 0},
-	}
-	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			e := env(change())
-			m := loaded(t, &fakeSource{}, e, "")
-			m.Key(press("space"), e)
-			held := m.Hold()
+	e := env(change())
+	m := loaded(t, &fakeSource{}, e, "")
+	m.Key(press("space"), e)
 
-			m.Load(tt.next, "", e)
-			m.KeepPicks(held)
+	m.Unpick()
 
-			if got := m.Picked(); got != tt.want {
-				t.Errorf("Picked() = %d, want %d", got, tt.want)
-			}
-		})
+	if got := m.Picked(); got != 0 {
+		t.Errorf("Picked() = %d, want 0", got)
 	}
 }
 

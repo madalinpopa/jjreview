@@ -40,6 +40,8 @@ type File struct {
 	NewPath string
 	OldMode string
 	NewMode string
+	OldHash string
+	NewHash string
 	Status  Status
 	Binary  bool
 	Hunks   []Hunk

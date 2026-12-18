@@ -28,11 +28,11 @@ func (m *Model) reviewKey(msg tea.KeyPressMsg) tea.Cmd {
 			return m.loadRevision(workingCopyStep, "@")
 		}
 	case eff.Reload:
-		if m.canReload() && m.confirmDrop(msg, armed) {
+		if m.canReload() {
 			return m.reload()
 		}
 	case eff.Edit:
-		if path, ok := m.editablePath(); ok && m.confirmDrop(msg, armed) {
+		if path, ok := m.editablePath(); ok {
 			return m.startEdit(path)
 		}
 	default:

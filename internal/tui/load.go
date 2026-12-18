@@ -10,10 +10,7 @@ import (
 	"github.com/madalinpopa/jjreview/internal/jj"
 )
 
-const (
-	movedStatus   = "working copy moved; press @ to review it"
-	changedStatus = "files changed; press R to reload"
-)
+const movedStatus = "working copy moved; press @ to review it"
 
 type loadedMsg struct {
 	change jj.Change
@@ -108,5 +105,5 @@ func (m *Model) filesChanged() tea.Cmd {
 }
 
 func (m Model) reloadHeld() bool {
-	return m.view != reviewView || m.blocked || m.edit != editIdle || m.review.Holding() || m.review.Picked() > 0
+	return m.view != reviewView || m.blocked || m.edit != editIdle || m.review.Holding()
 }

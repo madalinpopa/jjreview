@@ -52,11 +52,6 @@ type Committed struct {
 	Incomplete bool
 }
 
-type Held struct {
-	files   []diff.File
-	reviews []fileReview
-}
-
 type contentKey struct {
 	rev  string
 	path string
@@ -82,6 +77,7 @@ type Model struct {
 	cursor      int
 	keep        int
 	changeID    string
+	parents     []string
 	ranging     bool
 	copying     bool
 	anchor      int
@@ -122,7 +118,7 @@ func New(ctx context.Context, src Source, gen llm.Provider) Model {
 	return m
 }
 
-func (m *Model) Load(files []diff.File, focus string, env Env) tea.Cmd {
+func (m *Model) Load(files []diff.File, focus string, env Env) (tea.Cmd, string) {
 	prevFiles, prevReviews := m.files, m.reviews
 	prev, _ := m.currentFile()
 	prevCursor, prevChange := m.cursor, m.changeID
@@ -132,7 +128,8 @@ func (m *Model) Load(files []diff.File, focus string, env Env) tea.Cmd {
 	if env.Change.ChangeID != prevChange {
 		clear(m.collapsed)
 	}
-	m.changeID = env.Change.ChangeID
+	sameParent := slices.Equal(m.parents, env.Change.Parents)
+	m.changeID, m.parents = env.Change.ChangeID, env.Change.Parents
 	m.ranging = false
 	m.diffLeft = 0
 	m.hit = nil
@@ -141,10 +138,8 @@ func (m *Model) Load(files []diff.File, focus string, env Env) tea.Cmd {
 	m.reviews = make([]fileReview, len(m.files))
 	for i, f := range m.files {
 		m.reviews[i] = newReview(f)
-		if j := slices.IndexFunc(prevFiles, func(p diff.File) bool { return p.Path() == f.Path() }); j >= 0 {
-			m.reviews[i].keepView(f, prevFiles[j], prevReviews[j])
-		}
 	}
+	lost := m.carry(prevFiles, prevReviews, sameParent)
 	m.treeWidth = m.measureTree(env.Theme)
 	m.fileIdx = max(slices.IndexFunc(m.files, func(f diff.File) bool { return f.Path() == focus }), 0)
 	if !m.hasDir(m.dir) {
@@ -159,7 +154,22 @@ func (m *Model) Load(files []diff.File, focus string, env Env) tea.Cmd {
 		m.keep = prevCursor
 	}
 	m.restoreCursor(env)
-	return m.requestContent(env)
+	return m.requestContent(env), lost.String()
+}
+
+func (m *Model) carry(prevFiles []diff.File, prevReviews []fileReview, sameParent bool) lostPicks {
+	var lost lostPicks
+	for j, prev := range prevFiles {
+		i := slices.IndexFunc(m.files, func(f diff.File) bool { return f.Path() == prev.Path() })
+		if i < 0 {
+			picked, _ := prevReviews[j].pickedLines()
+			lost.add(prev, picked)
+			continue
+		}
+		m.reviews[i].keepView(m.files[i], prev, prevReviews[j])
+		lost.add(prev, m.reviews[i].carryPicks(m.files[i], prev, prevReviews[j], sameParent))
+	}
+	return lost
 }
 
 func (m *Model) restoreCursor(env Env) {
@@ -189,13 +199,11 @@ func (m *Model) ChangesOnly() {
 	m.zoomed = false
 }
 
-func (m Model) Hold() Held {
-	return Held{files: m.files, reviews: m.reviews}
-}
-
-func (m *Model) KeepPicks(h Held) {
-	if sameFiles(h.files, m.files) {
-		m.reviews = h.reviews
+func (m *Model) Unpick() {
+	for _, r := range m.reviews {
+		for k := range r.lines {
+			r.setUnit(k, lineOpen)
+		}
 	}
 }
 

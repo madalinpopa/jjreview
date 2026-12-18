@@ -38,37 +38,26 @@ func TestFilesChanged_success(t *testing.T) {
 		}
 	})
 
-	t.Run("keeps the selection and asks for R while lines are selected", func(t *testing.T) {
+	t.Run("keeps the selection while it reloads", func(t *testing.T) {
 		src := newSource()
 		m := press(t, loaded(t, src), "tab", "j", "tab", "space")
 		src.files = append(src.files, diff.File{OldPath: "notes.txt", NewPath: "notes.txt", Binary: true})
 
 		m = filesChanged(t, m)
 
-		got := view(m)
-		assertContains(t, got, "files changed; press R to reload")
-		assertMissing(t, got, "notes.txt", "nothing selected")
+		assertContains(t, view(m), "notes.txt", "1 hunk selected")
 	})
 
-	t.Run("keeps asking for R after the next key", func(t *testing.T) {
+	t.Run("reports the selected lines an edit changed", func(t *testing.T) {
 		src := newSource()
 		m := press(t, loaded(t, src), "tab", "j", "tab", "space")
+		edited := mainFile()
+		edited.Hunks[0].Lines[2].Text = "edited line"
+		src.files = []diff.File{edited}
 
-		m = press(t, filesChanged(t, m), "j")
-
-		assertContains(t, view(m), "files changed; press R to reload")
-	})
-
-	t.Run("reloads once the selection is cleared", func(t *testing.T) {
-		src := newSource()
-		m := press(t, loaded(t, src), "tab", "j", "tab", "space")
-		src.files = append(src.files, diff.File{OldPath: "notes.txt", NewPath: "notes.txt", Binary: true})
 		m = filesChanged(t, m)
 
-		m = press(t, m, "space")
-
-		assertContains(t, view(m), "notes.txt")
-		assertMissing(t, view(m), "files changed")
+		assertContains(t, view(m), "1 hunk selected (1 line)", "1 selected line changed and was unselected")
 	})
 
 	t.Run("keeps an open line range and reloads after it ends", func(t *testing.T) {
@@ -124,15 +113,14 @@ func TestFilesChanged_success(t *testing.T) {
 
 	t.Run("R clears the pending change", func(t *testing.T) {
 		src := newSource()
-		m := filesChanged(t, press(t, loaded(t, src), "tab", "j", "tab", "space"))
+		m := filesChanged(t, press(t, loaded(t, src), "tab", "j", "tab", "v"))
 		loads := len(src.changeRevs)
 
-		m = press(t, m, "R", "R")
+		press(t, m, "R")
 
 		if got := len(src.changeRevs) - loads; got != 1 {
 			t.Errorf("Change() calls after R = %d, want 1", got)
 		}
-		assertMissing(t, view(m), "files changed")
 	})
 
 	t.Run("waits for the review tab", func(t *testing.T) {
@@ -173,12 +161,11 @@ func TestFilesChanged_ignored(t *testing.T) {
 		m := press(t, loaded(t, src), reviewParent()...)
 		loads := len(src.changeRevs)
 
-		m = filesChanged(t, m)
+		filesChanged(t, m)
 
 		if got := len(src.changeRevs); got != loads {
 			t.Errorf("Change() calls = %d, want %d", got, loads)
 		}
-		assertMissing(t, view(m), "files changed")
 	})
 
 	t.Run("leaves the open commit dialog alone", func(t *testing.T) {

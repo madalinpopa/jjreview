@@ -141,7 +141,7 @@ jjr -R ~/src/app # review a repository elsewhere
 | `d` | Show or hide the removed lines of the hunk under the cursor |
 | `D` | Show or hide the removed lines of every hunk in the file |
 | `c` | Commit the selection |
-| `R` | Reload the working copy; jjr also reloads it on its own when tracked files change, unless lines are selected |
+| `R` | Reload the working copy; jjr also reloads it on its own when tracked files change |
 | `e` | Edit the current file in `$VISUAL` / `$EDITOR` (default `vi`); working copy only |
 | `f` | Switch between changes only and the full file |
 | `W` | Switch to another workspace and review its working copy |
@@ -149,8 +149,8 @@ jjr -R ~/src/app # review a repository elsewhere
 | `?` | Show all keys |
 | `q` | Quit |
 
-`q`, `W`, `@`, `R` and `e` drop the selection, so they ask you to press the key
-again first. `ctrl+c` quits immediately.
+`q`, `W` and `@` drop the selection, so they ask you to press the key again
+first. `ctrl+c` quits immediately.
 
 Log tab:
 
@@ -297,11 +297,15 @@ file.
 
 While you review the working copy, jjr watches the directories that hold
 tracked files and reloads the diff a moment after a file changes, keeping the
-current file and the cursor. New files in those directories show up too;
-ignored directories, `.jj` and `.git` are not watched. While lines are selected
-it keeps the selection and shows `files changed; press R to reload` until you
-reload or clear the selection; an open line range, search or commit dialog
-delays the reload until it closes.
+current file, the cursor and the selection. New files in those directories show
+up too; ignored directories, `.jj` and `.git` are not watched. An open line
+range, search or commit dialog delays the reload until it closes.
+
+A reload keeps a line selected only when it is certain to be the same line: new
+and modified lines start unselected, and so does a selected line that can no
+longer be told apart from a copy of it. The status bar reports how many selected
+lines changed and were unselected. When the parent revision changed the file
+too, only hunks that stayed identical keep their selection.
 
 ## Configuration
 

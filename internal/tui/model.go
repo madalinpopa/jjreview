@@ -306,8 +306,11 @@ func (m *Model) applyLoad(msg loadedMsg) tea.Cmd {
 	m.targetHead = msg.change.CommitID
 	m.log.Follow(m.targetHead)
 	m.root = msg.root
-	cmd := m.review.Load(msg.files, m.reloadPath, m.reviewEnv())
+	cmd, lost := m.review.Load(msg.files, m.reloadPath, m.reviewEnv())
 	m.reloadPath = ""
+	if lost != "" {
+		m.status = lost
+	}
 	return cmd
 }
 

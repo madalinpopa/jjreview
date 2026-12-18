@@ -247,6 +247,35 @@ func TestParse_modes(t *testing.T) {
 	}
 }
 
+func TestParse_hashes(t *testing.T) {
+	tests := map[string]struct {
+		fixture string
+		path    string
+		oldHash string
+		newHash string
+	}{
+		"mode change with edit": {fixture: "jj_modes.diff", path: "chmodedit.sh", oldHash: "f2ad6c76f0", newHash: "3cc58df837"},
+		"mode change only":      {fixture: "jj_modes.diff", path: "chmodonly.sh"},
+		"added":                 {fixture: "jj_modes.diff", path: "exec.sh", oldHash: "0000000000", newHash: "1a2485251c"},
+		"index with a mode":     {fixture: "jj_modes.diff", path: "oldlink", oldHash: "4cbb553f3f", newHash: "dab8c79946"},
+		"pure rename":           {fixture: "git_extended.diff", path: "new name.txt"},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			files := parseFixture(t, tt.fixture)
+			i := slices.IndexFunc(files, func(f diff.File) bool { return f.Path() == tt.path })
+			if i < 0 {
+				t.Fatalf("file %q not in %s", tt.path, tt.fixture)
+			}
+
+			if got := files[i]; got.OldHash != tt.oldHash || got.NewHash != tt.newHash {
+				t.Errorf("hashes = %q -> %q, want %q -> %q", got.OldHash, got.NewHash, tt.oldHash, tt.newHash)
+			}
+		})
+	}
+}
+
 func TestParse_empty(t *testing.T) {
 	files, err := diff.Parse(strings.NewReader(""))
 
@@ -439,7 +468,7 @@ func FuzzParse(f *testing.F) {
 		if err != nil {
 			t.Fatalf("Parse(Format()) error = %v", err)
 		}
-		if !reflect.DeepEqual(again, files) {
+		if files = withoutHashes(files); !reflect.DeepEqual(withoutHashes(again), files) {
 			t.Fatalf("Parse(Format()) = %+v, want %+v", again, files)
 		}
 	})

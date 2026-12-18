@@ -203,9 +203,6 @@ func (m Model) statusFor(status string) string {
 	if status == "" && m.outdated {
 		return review.OutdatedStatus
 	}
-	if status == "" && m.changed && m.review.Picked() > 0 {
-		return changedStatus
-	}
 	if status != "" || m.view != reviewView {
 		return status
 	}

@@ -173,7 +173,7 @@ func (m Model) Help(c jj.Change) ([]HelpSection, []ui.KeyHint) {
 }
 
 func (m Model) DropKeys() []key.Binding {
-	return []key.Binding{m.keys.workingCopy, m.keys.reload, m.keys.edit}
+	return []key.Binding{m.keys.workingCopy}
 }
 
 func Bindings() map[string]key.Binding {
