@@ -87,27 +87,6 @@ func TestFileReview_state(t *testing.T) {
 			included: [][]bool{{false, true, true, false}, {false, true}},
 			complete: true,
 		},
-		"committed and picked lines make it whole": {
-			lines:    [][]lineState{{lineContext, lineDone, linePicked, lineContext}, {lineContext, lineDone}},
-			want:     stateAll,
-			units:    []fileState{stateAll, stateDone},
-			picked:   []int{0},
-			included: [][]bool{{false, true, true, false}, {false, true}},
-			complete: true,
-		},
-		"committed lines next to an open one": {
-			lines:    [][]lineState{{lineContext, lineDone, lineOpen, lineContext}, {lineContext, lineDone}},
-			want:     stateNone,
-			units:    []fileState{stateNone, stateDone},
-			included: [][]bool{{false, true, false, false}, {false, true}},
-		},
-		"everything committed": {
-			lines:    [][]lineState{{lineContext, lineDone, lineDone, lineContext}, {lineContext, lineDone}},
-			want:     stateDone,
-			units:    []fileState{stateDone, stateDone},
-			included: [][]bool{{false, true, true, false}, {false, true}},
-			complete: true,
-		},
 	}
 
 	for name, tt := range tests {
@@ -165,22 +144,6 @@ func TestFileReview_toggle(t *testing.T) {
 		}
 	})
 
-	t.Run("committed lines are left alone", func(t *testing.T) {
-		t.Parallel()
-		r := newReview(reviewFile())
-		r.lines[0][1] = lineDone
-		r.lines[1][1] = lineDone
-
-		r.toggleUnit(0)
-		r.toggleUnit(1)
-		r.toggleFile()
-
-		want := [][]lineState{{lineContext, lineDone, lineOpen, lineContext}, {lineContext, lineDone}}
-		if !reflect.DeepEqual(r.lines, want) {
-			t.Errorf("lines = %v, want %v", r.lines, want)
-		}
-	})
-
 	t.Run("an unknown hunk is ignored", func(t *testing.T) {
 		t.Parallel()
 		r := newReview(reviewFile())
@@ -208,50 +171,16 @@ func TestFileReview_toggle(t *testing.T) {
 	})
 }
 
-func TestFileReview_commit(t *testing.T) {
-	t.Parallel()
-
-	t.Run("turns picked lines into committed ones and folds the hunk", func(t *testing.T) {
-		t.Parallel()
-		r := newReview(reviewFile())
-		r.toggleUnit(1)
-
-		r.commit(r.picked(), "abc", true)
-
-		if r.unitState(1) != stateDone || r.committed[1] != "abc" || !r.folded[1] {
-			t.Errorf("unit 1 = %v %q folded %v, want %v \"abc\" folded true", r.unitState(1), r.committed[1], r.folded[1], stateDone)
-		}
-		if r.unitState(0) != stateNone || r.committed[0] != "" || r.folded[0] {
-			t.Errorf("unit 0 = %v %q folded %v, want it untouched", r.unitState(0), r.committed[0], r.folded[0])
-		}
-	})
-
-	t.Run("keeps a hunk with open lines unfolded", func(t *testing.T) {
-		t.Parallel()
-		r := newReview(reviewFile())
-		r.lines[0][1] = linePicked
-
-		r.commit(r.picked(), "abc", true)
-
-		want := []lineState{lineContext, lineDone, lineOpen, lineContext}
-		if !reflect.DeepEqual(r.lines[0], want) || r.folded[0] || r.committed[0] != "abc" {
-			t.Errorf("unit 0 = %v %q folded %v, want %v \"abc\" folded false", r.lines[0], r.committed[0], r.folded[0], want)
-		}
-	})
-}
-
 func TestFileReview_toggleLine(t *testing.T) {
 	t.Parallel()
 	tests := map[string]struct {
 		before lineState
 		want   lineState
-		ok     bool
 	}{
-		"picks an open line":           {before: lineOpen, want: linePicked, ok: true},
-		"releases a picked line":       {before: linePicked, want: lineOpen, ok: true},
-		"leaves a committed line":      {before: lineDone, want: lineDone},
+		"picks an open line":           {before: lineOpen, want: linePicked},
+		"releases a picked line":       {before: linePicked, want: lineOpen},
 		"leaves a context line as is":  {before: lineContext, want: lineContext},
-		"leaves other lines untouched": {before: lineOpen, want: linePicked, ok: true},
+		"leaves other lines untouched": {before: lineOpen, want: linePicked},
 	}
 
 	for name, tt := range tests {
@@ -260,11 +189,11 @@ func TestFileReview_toggleLine(t *testing.T) {
 			r := newReview(reviewFile())
 			r.lines[0][1] = tt.before
 
-			ok := r.toggleLine(0, 1)
+			r.toggleLine(0, 1)
 
 			want := [][]lineState{{lineContext, tt.want, lineOpen, lineContext}, {lineContext, lineOpen}}
-			if ok != tt.ok || !reflect.DeepEqual(r.lines, want) {
-				t.Errorf("toggleLine(0, 1) = %v with lines %v, want %v with %v", ok, r.lines, tt.ok, want)
+			if !reflect.DeepEqual(r.lines, want) {
+				t.Errorf("after toggleLine(0, 1) lines = %v, want %v", r.lines, want)
 			}
 		})
 	}
@@ -280,10 +209,7 @@ func TestFileReview_partial(t *testing.T) {
 	}{
 		"nothing picked":                 {lines: []lineState{lineContext, lineOpen, lineOpen, lineContext}},
 		"every line picked":              {lines: []lineState{lineContext, linePicked, linePicked, lineContext}},
-		"every line committed":           {lines: []lineState{lineContext, lineDone, lineDone, lineContext}},
 		"one line picked":                {lines: []lineState{lineContext, lineOpen, linePicked, lineContext}, want: true, shown: true},
-		"one line committed":             {lines: []lineState{lineContext, lineDone, lineOpen, lineContext}, want: true, shown: true},
-		"committed and picked lines":     {lines: []lineState{lineContext, lineDone, linePicked, lineContext}, want: true, shown: true},
 		"removed lines shown on request": {lines: []lineState{lineContext, lineOpen, lineOpen, lineContext}, removed: true, shown: true},
 	}
 
@@ -342,11 +268,9 @@ func TestFileReview_pickedLines(t *testing.T) {
 		want    int
 		partial bool
 	}{
-		"nothing picked":            {lines: [][]lineState{{lineContext, lineOpen, lineOpen}, {lineOpen}}},
-		"a whole hunk":              {lines: [][]lineState{{lineContext, linePicked, linePicked}, {lineOpen}}, want: 2},
-		"one line of a hunk":        {lines: [][]lineState{{lineContext, linePicked, lineOpen}, {linePicked}}, want: 2, partial: true},
-		"the rest of a partly done": {lines: [][]lineState{{lineContext, lineDone, linePicked}, {lineOpen}}, want: 1, partial: true},
-		"a committed hunk":          {lines: [][]lineState{{lineContext, lineDone, lineDone}, {linePicked}}, want: 1},
+		"nothing picked":     {lines: [][]lineState{{lineContext, lineOpen, lineOpen}, {lineOpen}}},
+		"a whole hunk":       {lines: [][]lineState{{lineContext, linePicked, linePicked}, {lineOpen}}, want: 2},
+		"one line of a hunk": {lines: [][]lineState{{lineContext, linePicked, lineOpen}, {linePicked}}, want: 2, partial: true},
 	}
 
 	for name, tt := range tests {
@@ -363,19 +287,6 @@ func TestFileReview_pickedLines(t *testing.T) {
 	}
 }
 
-func TestFileReview_masks(t *testing.T) {
-	t.Parallel()
-	r := fileReview{lines: [][]lineState{{lineContext, lineDone, linePicked, lineOpen}, {lineContext, lineOpen}}}
-
-	done, taken := r.masks()
-
-	wantDone := [][]bool{{false, true, false, false}, {false, false}}
-	wantTaken := [][]bool{{false, false, true, false}, {false, false}}
-	if !reflect.DeepEqual(done, wantDone) || !reflect.DeepEqual(taken, wantTaken) {
-		t.Errorf("masks() = %v, %v, want %v, %v", done, taken, wantDone, wantTaken)
-	}
-}
-
 func TestStatsText_success(t *testing.T) {
 	t.Parallel()
 	h := reviewFile().Hunks[0]
@@ -383,12 +294,10 @@ func TestStatsText_success(t *testing.T) {
 		lines []lineState
 		want  string
 	}{
-		"nothing picked":       {lines: []lineState{lineContext, lineOpen, lineOpen, lineContext}, want: "+1 −1"},
-		"every line picked":    {lines: []lineState{lineContext, linePicked, linePicked, lineContext}, want: "+1 −1"},
-		"the added line":       {lines: []lineState{lineContext, lineOpen, linePicked, lineContext}, want: "+1 −0 of +1 −1"},
-		"the removed line":     {lines: []lineState{lineContext, linePicked, lineOpen, lineContext}, want: "+0 −1 of +1 −1"},
-		"the rest of a commit": {lines: []lineState{lineContext, lineDone, linePicked, lineContext}, want: "+1 −0 of +1 −1"},
-		"a committed hunk":     {lines: []lineState{lineContext, lineDone, lineDone, lineContext}, want: "+1 −1"},
+		"nothing picked":    {lines: []lineState{lineContext, lineOpen, lineOpen, lineContext}, want: "+1 −1"},
+		"every line picked": {lines: []lineState{lineContext, linePicked, linePicked, lineContext}, want: "+1 −1"},
+		"the added line":    {lines: []lineState{lineContext, lineOpen, linePicked, lineContext}, want: "+1 −0 of +1 −1"},
+		"the removed line":  {lines: []lineState{lineContext, linePicked, lineOpen, lineContext}, want: "+0 −1 of +1 −1"},
 	}
 
 	for name, tt := range tests {

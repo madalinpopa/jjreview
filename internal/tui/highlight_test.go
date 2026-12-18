@@ -143,23 +143,4 @@ func TestHighlight_success(t *testing.T) {
 			t.Errorf("SGR before comment line = %q, want bright black 90", got)
 		}
 	})
-
-	t.Run("committed lines stay dimmed without syntax colours", func(t *testing.T) {
-		src := goSource(
-			diff.Line{Kind: diff.LineContext, Text: "package main", OldNo: 1, NewNo: 1},
-			diff.Line{Kind: diff.LineAdded, Text: `func main() {}`, NewNo: 2},
-			diff.Line{Kind: diff.LineContext, Text: "var end = 1", OldNo: 2, NewNo: 3},
-		)
-		src.contents["parent1:cmd/app/main.go"] = "package main\nvar end = 1\n"
-		m := press(t, loaded(t, src), "S", "c", "ctrl+s", "z")
-		if len(src.splits) != 1 {
-			t.Fatalf("splits = %d, want 1", len(src.splits))
-		}
-
-		raw := m.View().Content
-
-		if got := sgrBefore(t, raw, "func main() {}"); !hasSGR(got, "90") {
-			t.Errorf("SGR before committed line = %q, want dim bright black 90 for the whole text", got)
-		}
-	})
 }

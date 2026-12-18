@@ -152,14 +152,11 @@ func TestRevisionNavigation_fullFile(t *testing.T) {
 
 func TestRevisionNavigation_fullFileAfterCommit(t *testing.T) {
 	src := revisionSource()
-	rest := jj.Change{ChangeID: "rest1zzzzzzzzzz", CommitID: "restcommit1", Parents: []string{"commit1"}, Description: "wip", WorkingCopy: true}
-	src.revisions[jj.WorkingCopyRevset(rest.ChangeID)] = rest
-	m := press(t, loaded(t, src), "tab", "j", "tab", "space", "c", "ctrl+s", "f")
 
-	m = press(t, m, "R")
+	m := press(t, loaded(t, src), "f", "S", "c", "ctrl+s")
 
 	assertContains(t, view(m), "@ rest1zzz")
 	if !m.FullFile() {
-		t.Error("FullFile() = false, want full file kept after reloading the remainder")
+		t.Error("FullFile() = false, want full file kept after loading the remainder")
 	}
 }

@@ -32,6 +32,7 @@ type fakeSource struct {
 	requested       []string
 	splitErr        error
 	splits          []splitCall
+	rests           [][]diff.File
 	head            string
 	diffCalls       int
 	diffRevs        []string
@@ -308,8 +309,12 @@ func (s *fakeSource) Split(_ context.Context, changeID, commitID, message string
 	}
 	s.splits = append(s.splits, splitCall{changeID: changeID, message: message, files: files})
 	n := string(rune('0' + len(s.splits)))
-	rest := jj.Change{ChangeID: "rest" + n + "zzzzzzzzzz", CommitID: "restcommit" + n}
-	s.head = rest.CommitID
+	rest := s.change
+	rest.ChangeID, rest.CommitID, rest.Parents = "rest"+n+"zzzzzzzzzz", "restcommit"+n, []string{"selected" + n}
+	s.head, s.change = rest.CommitID, rest
+	if len(s.rests) > 0 {
+		s.files, s.rests = s.rests[0], s.rests[1:]
+	}
 	return jj.Change{ChangeID: changeID}, rest, nil
 }
 
@@ -343,6 +348,23 @@ func mainFile() diff.File {
 			{Kind: diff.LineAdded, Text: "y", NewNo: 11},
 		}},
 	}}
+}
+
+func mainAfterHunk() diff.File {
+	f := mainFile()
+	f.Hunks = f.Hunks[1:]
+	return f
+}
+
+func mainAfterLine() diff.File {
+	f := mainFile()
+	f.Hunks[0] = diff.Hunk{OldStart: 3, OldLines: 3, NewStart: 3, NewLines: 2, Lines: []diff.Line{
+		{Kind: diff.LineContext, Text: "keep", OldNo: 3, NewNo: 3},
+		{Kind: diff.LineRemoved, Text: "old line", OldNo: 4},
+		{Kind: diff.LineContext, Text: "new line", OldNo: 5, NewNo: 4},
+	}}
+	f.Hunks[1].OldStart, f.Hunks[1].Lines[0].OldNo = 11, 11
+	return f
 }
 
 func readmeFile() diff.File {

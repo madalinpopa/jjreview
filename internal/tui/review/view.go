@@ -59,7 +59,7 @@ func (m Model) listWidth(width int) int {
 }
 
 func (m Model) measureTree(p theme.Theme) int {
-	w := ui.RowWidth(ui.CardHeader(p, "Files", m.filesValue(p, len(m.files))))
+	w := ui.RowWidth(ui.CardHeader(p, "Files", m.filesValue(p)))
 	for _, r := range m.allTreeRows() {
 		w = max(w, ui.RowWidth(m.treeSegs(p, r)))
 	}
@@ -73,17 +73,11 @@ func (m Model) diffCardWidth(width int) int {
 	return max(width-m.listWidth(width)-1, 1)
 }
 
-func (m Model) filesValue(p theme.Theme, done int) []ui.Seg {
-	return []ui.Seg{ui.Span(ui.Fg(p.Title), fmt.Sprintf("%d/%d ✓", done, len(m.files)))}
+func (m Model) filesValue(p theme.Theme) []ui.Seg {
+	return []ui.Seg{ui.Span(ui.Fg(p.Title), fmt.Sprint(len(m.files)))}
 }
 
 func (m Model) filesCard(env Env) string {
-	done := 0
-	for _, r := range m.reviews {
-		if r.state() == stateDone {
-			done++
-		}
-	}
 	rows := m.treeRows()
 	width := m.listWidth(env.Width)
 	inner := max(width-2, 0)
@@ -91,7 +85,7 @@ func (m Model) filesCard(env Env) string {
 	for i := m.listTop; i < len(rows) && len(body) < env.ListHeight; i++ {
 		body = append(body, m.treeLine(env.Theme, rows[i], inner))
 	}
-	return ui.Card(env.Theme, width, env.BodyHeight, "Files", m.filesFocus, m.filesValue(env.Theme, done), body)
+	return ui.Card(env.Theme, width, env.BodyHeight, "Files", m.filesFocus, m.filesValue(env.Theme), body)
 }
 
 func (m Model) treeLine(p theme.Theme, r treeRow, width int) string {
@@ -143,10 +137,7 @@ func (m Model) onRow(r treeRow) bool {
 }
 
 func glyphStyle(p theme.Theme, st fileState) lipgloss.Style {
-	switch st {
-	case stateDone:
-		return ui.Fg(p.Added)
-	case stateNone:
+	if st == stateNone {
 		return ui.Fg(p.Muted)
 	}
 	return ui.Fg(p.Picked)

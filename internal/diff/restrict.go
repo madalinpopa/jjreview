@@ -8,57 +8,43 @@ type stepLine struct {
 	to   bool
 }
 
-func Between(f File, from, to [][]bool) (File, error) {
-	if err := checkMasks(f, from); err != nil {
+func Restrict(f File, taken [][]bool) (File, error) {
+	if err := checkMasks(f, taken); err != nil {
 		return File{}, err
 	}
-	if err := checkMasks(f, to); err != nil {
-		return File{}, err
+	out := f
+	if f.Status == StatusDeleted && leavesLines(f, taken) {
+		out.NewPath, out.NewMode, out.Status = f.OldPath, f.OldMode, StatusModified
 	}
-	out := stepHeader(f, from, to)
 	out.Hunks = nil
-	fromShift, toShift := 0, 0
+	shift := 0
 	for i, h := range f.Hunks {
-		lines := stepLines(h, from[i], to[i])
+		lines := stepLines(h, taken[i])
 		first := firstLine(h.OldStart, h.OldLines)
-		if hunk, ok := stepHunk(h.Section, lines, first+fromShift, first+toShift); ok {
+		if hunk, ok := stepHunk(h.Section, lines, first, first+shift); ok {
 			out.Hunks = append(out.Hunks, hunk)
 		}
-		fromLines, toLines := sideLines(lines)
-		fromShift += fromLines - h.OldLines
-		toShift += toLines - h.OldLines
+		shift += toLines(lines) - h.OldLines
 	}
 	return out, nil
 }
 
 func checkMasks(f File, masks [][]bool) error {
 	if len(masks) != len(f.Hunks) {
-		return fmt.Errorf("between: %d line masks for %d hunks", len(masks), len(f.Hunks))
+		return fmt.Errorf("restrict: %d line masks for %d hunks", len(masks), len(f.Hunks))
 	}
 	for i, mask := range masks {
 		if mask != nil && len(mask) != len(f.Hunks[i].Lines) {
-			return fmt.Errorf("between hunk %d: mask of %d lines for %d lines", i, len(mask), len(f.Hunks[i].Lines))
+			return fmt.Errorf("restrict hunk %d: mask of %d lines for %d lines", i, len(mask), len(f.Hunks[i].Lines))
 		}
 	}
 	return nil
 }
 
-func stepHeader(f File, from, to [][]bool) File {
-	started := anyTaken(f, from, from)
-	finished := !anyOpen(f, from, to)
-	switch {
-	case f.Status == StatusDeleted && !finished:
-		f.NewPath, f.NewMode, f.Status = f.OldPath, f.OldMode, StatusModified
-	case f.Status != StatusDeleted && started:
-		f.OldPath, f.OldMode, f.Status = f.NewPath, f.NewMode, StatusModified
-	}
-	return f
-}
-
-func anyTaken(f File, from, to [][]bool) bool {
+func leavesLines(f File, taken [][]bool) bool {
 	for i, h := range f.Hunks {
 		for n, l := range h.Lines {
-			if l.Kind != LineContext && taken(from[i], to[i], n) {
+			if l.Kind != LineContext && !isTaken(taken[i], n) {
 				return true
 			}
 		}
@@ -66,30 +52,19 @@ func anyTaken(f File, from, to [][]bool) bool {
 	return false
 }
 
-func anyOpen(f File, from, to [][]bool) bool {
-	for i, h := range f.Hunks {
-		for n, l := range h.Lines {
-			if l.Kind != LineContext && !taken(from[i], to[i], n) {
-				return true
-			}
-		}
-	}
-	return false
+func isTaken(mask []bool, n int) bool {
+	return mask != nil && mask[n]
 }
 
-func taken(from, to []bool, n int) bool {
-	return from != nil && from[n] || to != nil && to[n]
-}
-
-func stepLines(h Hunk, from, to []bool) []stepLine {
+func stepLines(h Hunk, taken []bool) []stepLine {
 	var lines []stepLine
 	for n, l := range h.Lines {
 		s := stepLine{line: l, from: true, to: true}
 		switch l.Kind {
 		case LineAdded:
-			s.from, s.to = taken(from, nil, n), taken(from, to, n)
+			s.from, s.to = false, isTaken(taken, n)
 		case LineRemoved:
-			s.from, s.to = !taken(from, nil, n), !taken(from, to, n)
+			s.to = !isTaken(taken, n)
 		}
 		if s.from || s.to {
 			lines = append(lines, s)
@@ -98,16 +73,14 @@ func stepLines(h Hunk, from, to []bool) []stepLine {
 	return lines
 }
 
-func sideLines(lines []stepLine) (fromLines, toLines int) {
+func toLines(lines []stepLine) int {
+	n := 0
 	for _, s := range lines {
-		if s.from {
-			fromLines++
-		}
 		if s.to {
-			toLines++
+			n++
 		}
 	}
-	return fromLines, toLines
+	return n
 }
 
 func stepHunk(section string, lines []stepLine, oldNo, newNo int) (Hunk, bool) {

@@ -42,7 +42,7 @@ func TestLoad_success(t *testing.T) {
 
 		assertContains(t, got,
 			"@ kxyzabcd", "nothing selected",
-			"FILES", "0/4 ✓", "UNIFIED DIFF", "src/ui/view.go",
+			"FILES", "4 │", "UNIFIED DIFF", "src/ui/view.go",
 			"tab pane · j k line · s space select · c commit · d diff · e edit · ? help", "file 1/4 · 1 hunk",
 		)
 	})
@@ -179,7 +179,7 @@ func TestLoad_success(t *testing.T) {
 		src := newSource()
 		src.files = nil
 
-		assertContains(t, view(loaded(t, src)), "no changes", "0/0 ✓")
+		assertContains(t, view(loaded(t, src)), "no changes", "0 │")
 	})
 
 	t.Run("loads the diff of the resolved commit", func(t *testing.T) {

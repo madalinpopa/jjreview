@@ -15,6 +15,7 @@ const (
 	workingCopyStep revisionStep = iota
 	pickedStep
 	reviewedStep
+	restStep
 )
 
 type revisionMsg struct {
@@ -30,6 +31,8 @@ func (s revisionStep) String() string {
 		return "selected"
 	case reviewedStep:
 		return "reviewed"
+	case restStep:
+		return "remaining"
 	}
 	return "unknown"
 }
@@ -75,8 +78,15 @@ func (m *Model) loadRevision(step revisionStep, rev string) tea.Cmd {
 func (m *Model) applyRevision(msg revisionMsg) tea.Cmd {
 	if err := msg.loaded.err; err != nil {
 		m.reloading = false
-		m.status = msg.step.failure(err)
+		if msg.step == restStep {
+			m.status = joinStatus(m.status, msg.step.failure(err))
+		} else {
+			m.status = msg.step.failure(err)
+		}
 		return nil
+	}
+	if msg.step == restStep {
+		return m.applyLoad(msg.loaded)
 	}
 	if msg.step == pickedStep {
 		m.view = reviewView

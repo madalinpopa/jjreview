@@ -80,7 +80,7 @@ func (m *Model) Key(msg tea.KeyPressMsg, env Env) (tea.Cmd, Effect) {
 	case fullIntent:
 		m.full = !m.full
 		m.diffLeft = 0
-		m.keep = -1
+		m.keep = nil
 		m.cursor = firstRow(m.rows(env))
 		return m.requestContent(env), Effect{}
 	case commitIntent:
@@ -248,8 +248,7 @@ func (m *Model) selectRange(env Env) string {
 		switch review.lines[r.hunk][r.index] {
 		case lineOpen:
 			to = linePicked
-		case linePicked:
-		default:
+		case lineContext:
 			continue
 		}
 		if !slices.Contains(hunks, r.hunk) {
@@ -318,9 +317,7 @@ func (m *Model) toggleLine(env Env, rows []row) string {
 	if r.kind != rowLine || r.hunk < 0 || r.index < 0 || review.lines[r.hunk][r.index] == lineContext {
 		return fmt.Sprintf(lineKeyStatus, m.keys.selectLine.Help().Key, m.keys.selectHunk.Help().Key)
 	}
-	if !review.toggleLine(r.hunk, r.index) {
-		return lineDoneStatus
-	}
+	review.toggleLine(r.hunk, r.index)
 	if n := openRemoved(file.Hunks[r.hunk], review.lines[r.hunk]); n > 0 && len(m.rows(env)) > len(rows) {
 		return removedNote(n)
 	}
@@ -422,7 +419,7 @@ func (m *Model) moveFile(env Env, delta int) tea.Cmd {
 	m.dir = ""
 	m.reveal()
 	m.diffLeft = 0
-	m.keep = -1
+	m.keep = nil
 	m.ranging = false
 	m.cursor = firstRow(m.rows(env))
 	return m.requestContent(env)
@@ -449,23 +446,6 @@ func (m *Model) toggleFold(env Env) {
 			return
 		}
 	}
-}
-
-func (m *Model) keepCursor(env Env, before []row) {
-	if m.cursor < 0 || m.cursor >= len(before) {
-		return
-	}
-	after := m.rows(env)
-	cur := before[m.cursor]
-	if i := slices.Index(after, cur); i >= 0 {
-		m.cursor = i
-		return
-	}
-	if i := slices.IndexFunc(after, func(r row) bool { return r.kind == rowHunk && r.hunk == cur.hunk }); i >= 0 {
-		m.cursor = i
-		return
-	}
-	m.followRows(env, before)
 }
 
 func (m *Model) toggleRemoved(env Env) string {

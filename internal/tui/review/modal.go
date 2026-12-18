@@ -30,7 +30,6 @@ const (
 	copyEmptyStatus      = "no lines to copy in the range"
 	fitsStatus           = "every line fits the pane"
 	rangeEmptyStatus     = "no changed lines to select in the range"
-	lineDoneStatus       = "line already committed"
 	wholeFileStatus      = "this file can only be selected whole; press "
 	partialRemovedStatus = "removed lines stay visible in a partly selected hunk"
 	noSelectionStatus    = "select hunks first (%s / %s), or lines (%s / %s)"
@@ -195,17 +194,14 @@ func (m *Model) applyCommitted(env Env, msg committedMsg) Effect {
 		return Effect{}
 	}
 	id := ui.ShortID(msg.selected.ChangeID)
-	before := m.rows(env)
-	for _, p := range mo.picks {
-		m.reviews[p.file].commit(p.units, id, !wholeOnly(m.files[p.file]))
-	}
-	m.keepCursor(env, before)
+	m.Unpick(env)
 	m.closeModal()
 	eff := Effect{Committed: &Committed{Selected: msg.selected, Rest: msg.rest, Incomplete: incomplete}}
 	if incomplete {
 		eff.Status = BlockedStatus
 		return eff
 	}
+	m.change.ChangeID = msg.rest.ChangeID
 	subject, _, _ := strings.Cut(strings.TrimSpace(mo.input.Value()), "\n")
 	eff.Status = fmt.Sprintf("✓ created %s: %s", id, subject)
 	return eff

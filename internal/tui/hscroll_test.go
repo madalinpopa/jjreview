@@ -193,7 +193,6 @@ func TestScroll_kept(t *testing.T) {
 		"folding the hunk":   {"z", "z"},
 		"selecting the line": {"s", "s"},
 		"showing removed":    {"d"},
-		"a commit":           {"s", "c", "ctrl+s"},
 	}
 	for name, keys := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -211,6 +210,7 @@ func TestScroll_reset(t *testing.T) {
 		"J and K change the file":     {"J", "K"},
 		"the file pane changes it":    {"tab", "j", "k", "tab"},
 		"R reloads the change":        {"R"},
+		"a commit loads the rest":     {"s", "c", "ctrl+s"},
 		"f shows the full file":       {"f"},
 		"f goes back to changes only": {"f", "l", "f"},
 	}

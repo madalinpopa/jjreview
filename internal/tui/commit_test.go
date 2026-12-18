@@ -11,6 +11,7 @@ import (
 
 	"github.com/madalinpopa/jjreview/internal/diff"
 	"github.com/madalinpopa/jjreview/internal/jj"
+	"github.com/madalinpopa/jjreview/internal/tui"
 )
 
 func applied(t *testing.T, parent string, f diff.File, hunks ...int) string {
@@ -246,6 +247,7 @@ func TestCommitModal_failed(t *testing.T) {
 func TestCommit_success(t *testing.T) {
 	t.Run("splits the selected hunk applied to the parent", func(t *testing.T) {
 		src := newSource()
+		src.rests = [][]diff.File{{mainAfterHunk()}}
 		m := press(t, loaded(t, src), "tab", "j", "tab", "space", "c", "ctrl+enter")
 
 		want := []splitCall{{
@@ -260,43 +262,46 @@ func TestCommit_success(t *testing.T) {
 			t.Error("ModalOpen() = true, want false")
 		}
 		got := view(m)
-		assertContains(t, got, "✓ created kxyzabcd: feat: generated", "▸ ✓ @@ -3,2 +3,2 @@", "nothing selected", "@ rest1zzz")
-		if c := m.Cursor(); c != 1 {
-			t.Errorf("Cursor() = %d, want 1, on the folded hunk header", c)
+		assertContains(t, got, "✓ created kxyzabcd: feat: generated", "▾ ○ @@ -10,1 +10,2 @@", "nothing selected", "@ rest1zzz")
+		assertMissing(t, got, "@@ -3,2 +3,2 @@")
+	})
+
+	t.Run("loads the rest of a file and keeps it current with its folds", func(t *testing.T) {
+		src := newSource()
+		src.rests = [][]diff.File{{readmeFile(), mainAfterHunk(), imageFile()}}
+
+		m := press(t, loaded(t, src), "tab", "j", "tab", "space", "]", "z", "c", "ctrl+s")
+
+		if got := m.CurrentFile(); got != "src/main.go" {
+			t.Errorf("CurrentFile() = %q, want %q", got, "src/main.go")
+		}
+		assertContains(t, view(m), "▸ ○ @@ -10,1 +10,2 @@")
+	})
+
+	t.Run("moves to the next file when nothing of the current one is left", func(t *testing.T) {
+		src := newSource()
+		src.rests = [][]diff.File{{viewFile(), readmeFile(), imageFile()}}
+
+		m := press(t, loaded(t, src), "tab", "j", "space", "c", "ctrl+s")
+
+		if got := m.CurrentFile(); got != "README.md" {
+			t.Errorf("CurrentFile() = %q, want %q", got, "README.md")
 		}
 	})
 
-	t.Run("folds the committed hunk and keeps the cursor on its line", func(t *testing.T) {
+	t.Run("second commit splits the rest change against its own parent", func(t *testing.T) {
 		src := newSource()
-		m := press(t, loaded(t, src), "tab", "j", "tab", "space", "j", "j", "j", "j")
-		before := m.Cursor()
-
-		m = press(t, m, "c", "ctrl+s")
-
-		if c := m.Cursor(); c != before-2 {
-			t.Errorf("Cursor() = %d, want %d, still on the same line below the folded hunk", c, before-2)
-		}
-		assertContains(t, view(m), "▸ ✓ @@ -3,2 +3,2 @@")
-	})
-
-	t.Run("second commit targets the rest change and includes committed hunks", func(t *testing.T) {
-		src := newSource()
+		src.rests = [][]diff.File{{mainAfterHunk()}, {readmeFile()}}
+		src.contents["selected1:src/main.go"] = firstMain
 		m := press(t, loaded(t, src), "tab", "j", "tab", "space", "c", "ctrl+s")
 
-		m = press(t, m, "j", "j", "j", "space", "c", "ctrl+s")
+		m = press(t, m, "space", "c", "ctrl+s")
 
-		if len(src.splits) != 2 {
-			t.Fatalf("splits = %d, want 2", len(src.splits))
+		want := []jj.SplitFile{{Path: "src/main.go", Content: fullMain, Mode: "100644"}}
+		if len(src.splits) != 2 || src.splits[1].changeID != "rest1zzzzzzzzzz" || !slices.Equal(src.splits[1].files, want) {
+			t.Errorf("splits = %+v, want the second to split rest1zzzzzzzzzz with %+v", src.splits, want)
 		}
-		second := src.splits[1]
-		want := []jj.SplitFile{{Path: "src/main.go", Content: applied(t, mainParent, mainFile(), 0, 1), Mode: "100644"}}
-		if second.changeID != "rest1zzzzzzzzzz" || !slices.Equal(second.files, want) {
-			t.Errorf("second split = %+v, want rest1zzzzzzzzzz with %+v", second, want)
-		}
-		if n := strings.Count(strings.Join(src.requested, ","), "parent1:src/main.go"); n != 1 {
-			t.Errorf("parent content requested %d times, want 1", n)
-		}
-		assertContains(t, view(m), "✓ main.go", "1/4 ✓", "@ rest2zzz")
+		assertContains(t, view(m), "README.md", "@ rest2zzz")
 	})
 
 	t.Run("whole-file units keep right paths or delete left paths", func(t *testing.T) {
@@ -337,11 +342,7 @@ func TestCommitStale_failed(t *testing.T) {
 	}
 	got := view(m)
 	assertContains(t, got, "revision changed since its diff was loaded", "jjr to review it again")
-	for _, unwanted := range []string{"split done; restart jjr to continue", "▸ ✓ @@ -3,2 +3,2 @@"} {
-		if strings.Contains(got, unwanted) {
-			t.Errorf("View() contains %q:\n%s", unwanted, got)
-		}
-	}
+	assertMissing(t, got, "split done; restart jjr to continue")
 }
 
 func TestCommitIncomplete_success(t *testing.T) {
@@ -352,7 +353,7 @@ func TestCommitIncomplete_success(t *testing.T) {
 	if m.ModalOpen() {
 		t.Error("ModalOpen() = true, want false")
 	}
-	assertContains(t, view(m), "▸ ✓ @@ -3,2 +3,2 @@", "kxyzabcd", "split done; restart jjr to continue")
+	assertContains(t, view(m), "nothing selected", "kxyzabcd", "split done; restart jjr to continue")
 
 	src.splitErr = nil
 	m = press(t, m, "j", "j", "j", "space", "c")
@@ -361,6 +362,39 @@ func TestCommitIncomplete_success(t *testing.T) {
 		t.Errorf("ModalOpen() = %v with %d splits, want commits blocked", m.ModalOpen(), len(src.splits))
 	}
 	assertContains(t, view(m), "split done; restart jjr to continue")
+}
+
+func TestCommitRest_failed(t *testing.T) {
+	committed := func(t *testing.T) (*fakeSource, tui.Model) {
+		t.Helper()
+		src := newSource()
+		src.rests = [][]diff.File{{mainAfterHunk()}}
+		src.diffErrs = map[string]error{"restcommit1": errors.New("jj exploded")}
+		return src, press(t, loaded(t, src), "tab", "j", "tab", "space", "c", "ctrl+s")
+	}
+
+	t.Run("the stale diff can be neither selected nor committed", func(t *testing.T) {
+		src, m := committed(t)
+		assertContains(t, view(m), "✓ created", "jj exploded", "nothing selected")
+
+		m = press(t, m, "space", "c")
+
+		if m.ModalOpen() || len(src.splits) != 1 {
+			t.Errorf("ModalOpen() = %v with %d splits, want commits refused after the first", m.ModalOpen(), len(src.splits))
+		}
+		assertContains(t, view(m), "nothing selected", "review out of date")
+	})
+
+	t.Run("@ loads the rest again", func(t *testing.T) {
+		src, m := committed(t)
+		src.diffErrs = nil
+
+		m = press(t, m, "@")
+
+		got := view(m)
+		assertContains(t, got, "▾ ○ @@ -10,1 +10,2 @@", "@ rest1zzz")
+		assertMissing(t, got, "@@ -3,2 +3,2 @@", "review out of date")
+	})
 }
 
 func TestCommitModes_success(t *testing.T) {
@@ -394,18 +428,11 @@ func TestCommitModes_success(t *testing.T) {
 		m = press(t, m, "space")
 		assertContains(t, view(m), "nothing selected")
 
-		m = press(t, m, "S", "c", "ctrl+s")
+		press(t, m, "S", "c", "ctrl+s")
 
 		want := []jj.SplitFile{{Path: "link", FromRight: true}}
 		if len(src.splits) != 1 || !slices.Equal(src.splits[0].files, want) {
 			t.Errorf("splits = %+v, want files %+v", src.splits, want)
-		}
-		assertContains(t, view(m), "✓ link")
-
-		got := view(press(t, m, "tab", "tab"))
-		assertContains(t, got, "file 1/1 · 1 hunk")
-		if strings.Contains(got, "folded") {
-			t.Errorf("View() reports a folded hunk for a whole-only file:\n%s", got)
 		}
 	})
 }

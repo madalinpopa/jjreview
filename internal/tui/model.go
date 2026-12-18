@@ -327,17 +327,16 @@ func (m Model) reviewEnv() review.Env {
 }
 
 func (m *Model) applyReview(cmd tea.Cmd, eff review.Effect) tea.Cmd {
+	if eff.Status != "" {
+		m.status = eff.Status
+	}
 	if c := eff.Committed; c != nil {
 		m.markStale()
 		if c.Incomplete {
 			m.blocked = true
-		} else {
-			m.target = c.Rest.ChangeID
-			m.targetHead = c.Rest.CommitID
+			return cmd
 		}
-	}
-	if eff.Status != "" {
-		m.status = eff.Status
+		return tea.Batch(cmd, m.loadRest(c.Rest))
 	}
 	if c := eff.Copied; c != nil {
 		text := fmt.Sprintf("%d %s", c.Lines, ui.Plural(c.Lines, "line"))
@@ -348,6 +347,15 @@ func (m *Model) applyReview(cmd tea.Cmd, eff review.Effect) tea.Cmd {
 		return tea.Batch(cmd, m.toast.Show("Copied to clipboard", c.Path, ui.ToastResult{Text: text}))
 	}
 	return cmd
+}
+
+func (m *Model) loadRest(rest jj.Change) tea.Cmd {
+	m.target, m.targetHead = rest.ChangeID, rest.CommitID
+	m.outdated = true
+	if file, ok := m.review.CurrentFile(); ok {
+		m.reloadPath = file.Path()
+	}
+	return m.loadRevision(restStep, jj.VisibleRevset(jj.ChangeRevset(rest.ChangeID)))
 }
 
 func (m *Model) scroll(env review.Env) {

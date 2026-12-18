@@ -255,12 +255,6 @@ func TestLineSelect_failed(t *testing.T) {
 		assertContains(t, view(m), "immutable revision: read only")
 		assertMissing(t, view(m), "selected (")
 	})
-
-	t.Run("a committed line", func(t *testing.T) {
-		m := press(t, onMain(t, newSource()), "s", "c", "ctrl+s", "s")
-
-		assertContains(t, view(m), "line already committed", "nothing selected")
-	})
 }
 
 func TestLineCommit_success(t *testing.T) {
@@ -299,16 +293,15 @@ func TestLineCommit_success(t *testing.T) {
 		}
 	})
 
-	t.Run("deletes a file once its last lines are selected", func(t *testing.T) {
+	t.Run("deletes a file once every line is selected", func(t *testing.T) {
 		src := newSource()
 		src.files = []diff.File{goneFile()}
 		src.contents["parent1:gone.txt"] = goneParent
-		m := press(t, loaded(t, src), "j", "s", "c", "ctrl+s")
 
-		press(t, m, "space", "c", "ctrl+s")
+		press(t, loaded(t, src), "space", "c", "ctrl+s")
 
 		want := []jj.SplitFile{{Path: "gone.txt", Delete: true}}
-		if got := splitFiles(t, src, 1); !slices.Equal(got, want) {
+		if got := splitFiles(t, src, 0); !slices.Equal(got, want) {
 			t.Errorf("split files = %+v, want %+v", got, want)
 		}
 	})
@@ -340,95 +333,26 @@ func TestLineCommit_success(t *testing.T) {
 
 	t.Run("a second commit in the same hunk adds to the first", func(t *testing.T) {
 		src := newSource()
+		src.rests = [][]diff.File{{mainAfterLine()}}
+		src.contents["selected1:src/main.go"] = partMain
 		m := press(t, onMain(t, src), "s", "c", "ctrl+s")
 
-		press(t, m, "k", "s", "c", "ctrl+s")
+		press(t, m, "space", "c", "ctrl+s")
 
 		want := []jj.SplitFile{{Path: "src/main.go", Content: firstMain, Mode: "100644"}}
 		if got := splitFiles(t, src, 1); !slices.Equal(got, want) {
 			t.Errorf("second split files = %+v, want %+v", got, want)
 		}
 	})
-}
 
-func TestLineCommit_display(t *testing.T) {
-	t.Run("a partly committed hunk stays open with its committed lines dimmed", func(t *testing.T) {
+	t.Run("a partly committed hunk shows only what is left of it", func(t *testing.T) {
 		src := newSource()
+		src.rests = [][]diff.File{{mainAfterLine()}}
 
 		m := press(t, onMain(t, src), "s", "c", "ctrl+s")
 
-		got := view(m)
-		assertContains(t, got, "▾ ○ @@ -3,2 +3,2 @@", "+1 −1 ✓ 1/2 kxyzabcd", "- old line", "4 + new line", "nothing selected", "○ main.go")
-		assertMissing(t, got, "▸ ✓ @@ -3,2 +3,2 @@")
+		assertContains(t, view(m), "▾ ○ @@ -3,3 +3,2 @@", "+0 −1", "nothing selected", "○ main.go")
 		assertUnpicked(t, m, "new line")
-		if c := m.Cursor(); c != 4 {
-			t.Errorf("Cursor() = %d, want 4, still on the committed line", c)
-		}
-	})
-
-	t.Run("the rest of a partly committed hunk is selected in part", func(t *testing.T) {
-		m := press(t, onMain(t, newSource()), "s", "c", "ctrl+s", "k", "s")
-
-		assertContains(t, view(m), "▾ ● @@ -3,2 +3,2 @@", "+0 −1 of +1 −1 ✓ 1/2 kxyzabcd", "1 hunk selected (1 line)")
-	})
-
-	t.Run("a hunk folds once its last line is committed", func(t *testing.T) {
-		src := newSource()
-		m := press(t, onMain(t, src), "s", "c", "ctrl+s")
-
-		m = press(t, m, "k", "s", "c", "ctrl+s")
-
-		got := view(m)
-		assertContains(t, got, "▸ ✓ @@ -3,2 +3,2 @@", "+1 −1 · folded rest1zzz")
-		assertMissing(t, got, "1/2", "- old line")
-	})
-}
-
-func TestLineCommit_cursor(t *testing.T) {
-	t.Run("stays on the line when the last line of a hunk is committed in the full file", func(t *testing.T) {
-		m := press(t, onMain(t, fullSource()), "f", "s", "c", "ctrl+s", "space")
-
-		m = press(t, m, "c", "ctrl+s")
-
-		assertMissing(t, view(m), "- old line")
-		if c := m.Cursor(); c != 3 {
-			t.Errorf("Cursor() = %d, want 3, still on the added line", c)
-		}
-	})
-
-	t.Run("moves up by the rows that left the full file", func(t *testing.T) {
-		m := press(t, onMain(t, fullSource()), "f", "s", "c", "ctrl+s", "space", "j")
-		before := m.Cursor()
-
-		m = press(t, m, "c", "ctrl+s")
-
-		if c := m.Cursor(); c != before-1 {
-			t.Errorf("Cursor() = %d, want %d, still on the line below the committed hunk", c, before-1)
-		}
-	})
-
-	t.Run("moves to the nearest line when its removed line leaves the full file", func(t *testing.T) {
-		m := press(t, onMain(t, fullSource()), "f", "s", "c", "ctrl+s", "space", "k")
-
-		m = press(t, m, "c", "ctrl+s")
-
-		if c := m.Cursor(); c != 3 {
-			t.Errorf("Cursor() = %d, want 3, on the added line next to the removed one", c)
-		}
-	})
-
-	t.Run("a partial commit keeps a folded hunk folded", func(t *testing.T) {
-		m := press(t, onMain(t, newSource()), "s", "z", "]", "j")
-		before := m.Cursor()
-
-		m = press(t, m, "c", "ctrl+s")
-
-		got := view(m)
-		assertContains(t, got, "▸ ○ @@ -3,2 +3,2 @@")
-		assertMissing(t, got, "- old line")
-		if c := m.Cursor(); c != before {
-			t.Errorf("Cursor() = %d, want %d, still on the line of the next hunk", c, before)
-		}
 	})
 }
 
@@ -446,19 +370,6 @@ func TestLinePatch_success(t *testing.T) {
 			t.Errorf("patches = %q, want %q", gen.patches, want)
 		}
 		assertContains(t, view(m), "src/main.go  @@ -3,2 +3,2 @@  +1 −0 of +1 −1", "✨ generated from 1 line, edit freely")
-	})
-
-	t.Run("leaves committed lines out of the next patch", func(t *testing.T) {
-		gen := &fakeGenerator{text: "feat: line"}
-		m := start(t, newSource(), gen, 120, 30)
-		m = press(t, m, "tab", "j", "tab", "s", "c", "ctrl+s")
-
-		press(t, m, "k", "s", "c")
-
-		want := header + "@@ -3,3 +3,2 @@\n keep\n-old line\n new line\n"
-		if len(gen.patches) != 2 || gen.patches[1] != want {
-			t.Errorf("patches = %q, want the second to be %q", gen.patches, want)
-		}
 	})
 
 	t.Run("numbers a later hunk without the unselected one before it", func(t *testing.T) {
@@ -598,18 +509,6 @@ func TestLineRange_success(t *testing.T) {
 		m := press(t, onMain(t, newSource()), "]", "z", "g", "v", "G", "s")
 
 		assertContains(t, view(m), "1 hunk selected (1 line)", "▸ ○ @@ -10,1 +10,2 @@")
-	})
-
-	t.Run("a committed line in the range is left alone", func(t *testing.T) {
-		src := newSource()
-
-		m := press(t, onMain(t, src), "s", "c", "ctrl+s", "g", "v", "G", "s", "c", "ctrl+s")
-
-		want := []jj.SplitFile{{Path: "src/main.go", Content: fullMain, Mode: "100644"}}
-		if got := splitFiles(t, src, 1); !slices.Equal(got, want) {
-			t.Errorf("second split files = %+v, want %+v", got, want)
-		}
-		assertContains(t, view(m), "nothing selected")
 	})
 
 	t.Run("the bar and the status name the range while it is open", func(t *testing.T) {

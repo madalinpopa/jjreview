@@ -255,3 +255,33 @@ func TestLoadPicks_wholeFile(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadCursor_followsLine(t *testing.T) {
+	t.Parallel()
+	before := textHeader + "@@ -1,1 +1,2 @@\n a\n+x\n@@ -9,2 +10,3 @@\n i\n+y\n j\n"
+	tests := map[string]string{
+		"lines added above":            textHeader + "@@ -1,1 +1,4 @@\n a\n+x\n+x2\n+x3\n@@ -9,2 +12,3 @@\n i\n+y\n j\n",
+		"a hunk gone above":            textHeader + "@@ -9,2 +9,3 @@\n i\n+y\n j\n",
+		"a closer equal line":          textHeader + "@@ -1,1 +1,3 @@\n a\n+x\n+y\n@@ -9,2 +11,3 @@\n i\n+y\n j\n",
+		"the line turned into context": textHeader + "@@ -9,3 +10,4 @@\n i\n y\n+z\n j\n",
+	}
+	for name, after := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			env := carryEnv("a", "p")
+			m := New(t.Context(), nil, nil)
+			m.Load(parsed(t, before), "", env)
+			m.moveCursor(env, 4)
+			if got := m.rows(env)[m.cursor].line; got.Text != "y" {
+				t.Fatalf("cursor on %+v before Load(), want y", got)
+			}
+
+			m.Load(parsed(t, after), "f", env)
+
+			got := m.rows(env)[m.cursor].line
+			if got.Text != "y" || got.NewNo < 10 {
+				t.Errorf("cursor on %+v after Load(), want the line y of the last hunk", got)
+			}
+		})
+	}
+}

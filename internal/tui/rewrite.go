@@ -115,7 +115,7 @@ func (m *Model) applyRewritten(msg rewrittenMsg) tea.Cmd {
 		m.reloadPath = file.Path()
 	}
 	if !msg.keepPicks {
-		m.review.Unpick()
+		m.review.Unpick(m.reviewEnv())
 	}
 	m.status = ""
 	cmd := m.applyLoad(msg.loaded)

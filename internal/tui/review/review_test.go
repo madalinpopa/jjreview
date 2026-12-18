@@ -96,7 +96,8 @@ func TestLoad_success(t *testing.T) {
 	}{
 		"focuses the named file":                 {focus: "a.go", want: "a.go"},
 		"starts at the first file in tree order": {focus: "", want: "b/x.go"},
-		"ignores a file no longer in the change": {focus: "gone.go", want: "b/x.go"},
+		"falls forward from a missing file":      {focus: "b/w.go", want: "b/x.go"},
+		"falls back to the last file":            {focus: "gone.go", want: "a.go"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -146,7 +147,7 @@ func TestUnpick_success(t *testing.T) {
 	m := loaded(t, &fakeSource{}, e, "")
 	m.Key(press("space"), e)
 
-	m.Unpick()
+	m.Unpick(e)
 
 	if got := m.Picked(); got != 0 {
 		t.Errorf("Picked() = %d, want 0", got)

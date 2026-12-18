@@ -284,16 +284,14 @@ one.
 
 Committing runs `jj split`: the selected hunks and lines stay in the reviewed
 change with the new message, and the rest moves to a new child change that
-keeps the original description. Committed hunks stay on screen, folded and
-dimmed. Use `jj undo` to revert a commit made by mistake.
+keeps the original description. jjr then loads the rest, so the screen shows
+only what is left to commit, on the same file and line where possible. Use
+`jj undo` to revert a commit made by mistake.
 
-When only some lines of a hunk are committed, those lines are dimmed and the
-hunk stays open until its last line is committed. An added line you leave out
-is not in the commit; a removed line you leave out is still in it. The screen
-keeps showing the original diff, so you can go on selecting from it; when
-reviewing the working copy, press `R` to load the diff of what is left. A
-rename or a mode change goes into the first commit that takes any line of the
-file.
+Committing only some lines of a hunk leaves the others for a later commit. An
+added line you leave out is not in the commit; a removed line you leave out is
+still in it. A rename or a mode change goes into the first commit that takes any
+line of the file.
 
 While you review the working copy, jjr watches the directories that hold
 tracked files and reloads the diff a moment after a file changes, keeping the

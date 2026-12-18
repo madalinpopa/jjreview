@@ -329,7 +329,7 @@ func TestSplitLines_successRange(t *testing.T) {
 	writeSplitFile(t, path, work, 0o644)
 	m := loaded(t, client)
 
-	m = commitSplit(t, press(t, m, "g", "v", "G", "s"))
+	m = press(t, commitSplit(t, press(t, m, "g", "v", "G", "s")), "D")
 
 	assertSplitContent(t, dir, "@-", "file.txt", "a\nb\nB\nc\nd\ne\nf\ng\nh\ni\nj\nk\nK\nl\n")
 	assertSplitContent(t, dir, "@", "file.txt", work)
@@ -339,6 +339,37 @@ func TestSplitLines_successRange(t *testing.T) {
 	assertSplitContent(t, dir, "@-", "file.txt", work)
 	assertSplitContent(t, dir, "@", "file.txt", work)
 	assertSplitContent(t, dir, "@--", "file.txt", "a\nb\nB\nc\nd\ne\nf\ng\nh\ni\nj\nk\nK\nl\n")
+}
+
+func TestSplit_successOtherRevision(t *testing.T) {
+	dir, client := newSplitRepo(t)
+	path := filepath.Join(dir, "file.txt")
+	runSplitJJ(t, dir, "describe", "-m", "work")
+	writeSplitFile(t, path, "one\ntwo\nthree\n", 0o644)
+	runSplitJJ(t, dir, "new", "-m", "later")
+	writeSplitFile(t, filepath.Join(dir, "later.txt"), "later\n", 0o644)
+	m := press(t, loaded(t, client), "2", "j", "enter")
+	assertContains(t, view(m), "file.txt")
+
+	m = commitSplit(t, pressAtRow(t, m, 2, "s"))
+
+	got := view(m)
+	assertContains(t, got, "file.txt", "+ one", "+ three", "nothing selected")
+	assertMissing(t, got, "+ two", "later.txt")
+	commitSplit(t, pressAtRow(t, m, 1, "s"))
+	assertSplitContent(t, dir, "@---", "file.txt", "two\n")
+	assertSplitContent(t, dir, "@--", "file.txt", "one\ntwo\n")
+	assertSplitContent(t, dir, "@-", "file.txt", "one\ntwo\nthree\n")
+}
+
+func TestSplit_successEverything(t *testing.T) {
+	dir, client := newSplitRepo(t)
+	writeSplitFile(t, filepath.Join(dir, "file.txt"), "one\n", 0o644)
+
+	m := commitSplit(t, press(t, loaded(t, client), "S"))
+
+	assertContains(t, view(m), "no changes", "nothing selected")
+	assertSplitContent(t, dir, "@-", "file.txt", "one\n")
 }
 
 func pressAtRow(t *testing.T, m tui.Model, row int, key string) tui.Model {

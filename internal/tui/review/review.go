@@ -13,13 +13,10 @@ const (
 	stateNone fileState = iota
 	stateSome
 	stateAll
-	stateDone
 )
 
 func (s fileState) glyph() string {
 	switch s {
-	case stateDone:
-		return "✓"
 	case stateAll:
 		return "●"
 	case stateSome:
@@ -34,14 +31,12 @@ const (
 	lineContext lineState = iota
 	lineOpen
 	linePicked
-	lineDone
 )
 
 type fileReview struct {
-	folded    []bool
-	removed   []bool
-	lines     [][]lineState
-	committed []string
+	folded  []bool
+	removed []bool
+	lines   [][]lineState
 }
 
 const symlinkMode = "120000"
@@ -110,10 +105,9 @@ func newReview(f diff.File) fileReview {
 		removed[k] = f.Status == diff.StatusDeleted || (!wholeOnly(f) && deletesOnly(f.Hunks[k]))
 	}
 	return fileReview{
-		folded:    make([]bool, n),
-		removed:   removed,
-		lines:     lineStates(f),
-		committed: make([]string, n),
+		folded:  make([]bool, n),
+		removed: removed,
+		lines:   lineStates(f),
 	}
 }
 
@@ -133,39 +127,37 @@ func lineStates(f diff.File) [][]lineState {
 	return lines
 }
 
-func tally(lines []lineState) (pending, picked int) {
+func tally(lines []lineState) (changed, picked int) {
 	for _, st := range lines {
 		switch st {
 		case lineOpen:
-			pending++
+			changed++
 		case linePicked:
-			pending++
+			changed++
 			picked++
 		}
 	}
-	return pending, picked
+	return changed, picked
 }
 
-func stateOf(pending, picked int) fileState {
-	switch {
-	case pending == 0:
-		return stateDone
-	case picked == 0:
+func stateOf(changed, picked int) fileState {
+	switch picked {
+	case 0:
 		return stateNone
-	case picked == pending:
+	case changed:
 		return stateAll
 	}
 	return stateSome
 }
 
 func (r fileReview) state() fileState {
-	pending, picked := 0, 0
+	changed, picked := 0, 0
 	for _, lines := range r.lines {
-		p, s := tally(lines)
-		pending += p
-		picked += s
+		c, p := tally(lines)
+		changed += c
+		picked += p
 	}
-	return stateOf(pending, picked)
+	return stateOf(changed, picked)
 }
 
 func (r fileReview) unitState(k int) fileState {
@@ -174,22 +166,19 @@ func (r fileReview) unitState(k int) fileState {
 
 func (r fileReview) setUnit(k int, to lineState) {
 	for n, st := range r.lines[k] {
-		if st == lineOpen || st == linePicked {
+		if st != lineContext {
 			r.lines[k][n] = to
 		}
 	}
 }
 
-func (r fileReview) toggleLine(k, n int) bool {
+func (r fileReview) toggleLine(k, n int) {
 	switch r.lines[k][n] {
 	case lineOpen:
 		r.lines[k][n] = linePicked
 	case linePicked:
 		r.lines[k][n] = lineOpen
-	default:
-		return false
 	}
-	return true
 }
 
 func (r fileReview) partial(k int) bool {
@@ -244,40 +233,24 @@ func (r fileReview) picked() []int {
 func (r fileReview) included() [][]bool {
 	out := make([][]bool, len(r.lines))
 	for k, lines := range r.lines {
-		if !slices.ContainsFunc(lines, taken) {
+		if !slices.Contains(lines, linePicked) {
 			continue
 		}
 		out[k] = make([]bool, len(lines))
 		for n, st := range lines {
-			out[k][n] = taken(st)
+			out[k][n] = st == linePicked
 		}
 	}
 	return out
 }
 
-func (r fileReview) masks() (done, taken [][]bool) {
-	done, taken = make([][]bool, len(r.lines)), make([][]bool, len(r.lines))
-	for k, lines := range r.lines {
-		done[k], taken[k] = make([]bool, len(lines)), make([]bool, len(lines))
-		for n, st := range lines {
-			done[k][n] = st == lineDone
-			taken[k][n] = st == linePicked
-		}
-	}
-	return done, taken
-}
-
 func (r fileReview) pickedLines() (lines int, partial bool) {
 	for _, states := range r.lines {
-		pending, picked := tally(states)
+		changed, picked := tally(states)
 		lines += picked
-		partial = partial || picked > 0 && (picked < pending || slices.Contains(states, lineDone))
+		partial = partial || picked > 0 && picked < changed
 	}
 	return lines, partial
-}
-
-func taken(st lineState) bool {
-	return st == linePicked || st == lineDone
 }
 
 func (r fileReview) complete() bool {
@@ -287,18 +260,6 @@ func (r fileReview) complete() bool {
 		}
 	}
 	return true
-}
-
-func (r fileReview) commit(units []int, id string, fold bool) {
-	for _, k := range units {
-		for n, st := range r.lines[k] {
-			if st == linePicked {
-				r.lines[k][n] = lineDone
-			}
-		}
-		r.committed[k] = id
-		r.folded[k] = fold && (r.folded[k] || r.unitState(k) == stateDone)
-	}
 }
 
 func (r fileReview) foldedCount() int {

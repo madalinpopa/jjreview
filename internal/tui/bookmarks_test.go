@@ -522,7 +522,7 @@ func TestBookmarkTarget_success(t *testing.T) {
 
 		got := boxText(t, view(m), "New bookmark")
 		assertContains(t, got, "rest1zzz")
-		assertMissing(t, got, "kxyzabcd", "· wip")
+		assertMissing(t, got, "kxyzabcd")
 	})
 
 	t.Run("an edited target hides the description of the prefilled revision", func(t *testing.T) {

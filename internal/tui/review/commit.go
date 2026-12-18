@@ -81,8 +81,7 @@ func (m Model) restricted(picks []pick) ([]diff.File, error) {
 	for i, p := range picks {
 		f := m.files[p.file]
 		if !wholeOnly(f) {
-			done, taken := m.reviews[p.file].masks()
-			step, err := diff.Between(f, done, taken)
+			step, err := diff.Restrict(f, m.reviews[p.file].included())
 			if err != nil {
 				return nil, fmt.Errorf("patch for %s: %w", f.Path(), err)
 			}
