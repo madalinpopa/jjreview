@@ -124,7 +124,7 @@ func (m *Model) applyEffect(from view, cmd tea.Cmd, eff tab.Effect) tea.Cmd {
 	}
 	if eff.Refresh {
 		if from == bookmarksView && m.view == logView {
-			m.log.RestorePosition(m.log.HoldPosition().Targeting(m.log.SelectedChange()))
+			m.log.HoldCursor()
 		}
 		return tea.Batch(cmd, m.invalidate())
 	}

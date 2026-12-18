@@ -55,7 +55,8 @@ type Model struct {
 	opsChanged bool
 	checkingOp bool
 	observing  int
-	seenOp     string
+	reviewOp   string
+	tabsOp     string
 	pollOps    bool
 	outdated   bool
 	err        error
@@ -304,13 +305,12 @@ func (m *Model) setProfile(dark bool) {
 func (m *Model) applyLoad(msg loadedMsg) tea.Cmd {
 	m.loaded = true
 	m.reloading = false
-	m.loadedAt(msg.op)
 	if m.target != "" && msg.moved {
 		m.err = nil
-		m.change.WorkingCopy = false
-		m.status = movedStatus
+		m.workingCopyMoved()
 		return nil
 	}
+	m.loadedAt(msg.op)
 	m.err = msg.err
 	if msg.err != nil {
 		return nil
@@ -323,6 +323,9 @@ func (m *Model) applyLoad(msg loadedMsg) tea.Cmd {
 	m.root = msg.root
 	cmd, lost := m.review.Load(msg.files, m.reviewEnv())
 	if lost != "" {
+		if m.status == movedStatus && !m.change.WorkingCopy {
+			lost = joinStatus(movedStatus, lost)
+		}
 		m.status = lost
 	}
 	return cmd

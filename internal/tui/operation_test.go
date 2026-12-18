@@ -70,6 +70,20 @@ func TestOperationsChanged_ignored(t *testing.T) {
 		}
 	})
 
+	t.Run("an operation of jjr itself loads the log and the review once", func(t *testing.T) {
+		src := tracedSource()
+		m := press(t, loaded(t, src), "2", "j", "a")
+		src.op = "op2"
+		before := countLoads(src)
+
+		operationsChanged(t, press(t, m, "y"))
+
+		want := loadCounts{changes: before.changes + 1, diffs: before.diffs + 1, logs: before.logs + 1}
+		if got := countLoads(src); got != want {
+			t.Errorf("loads = %+v, want %+v", got, want)
+		}
+	})
+
 	t.Run("a snapshot taken by showing a tab reloads nothing", func(t *testing.T) {
 		src := tracedSource()
 		m := loaded(t, src)
@@ -296,4 +310,188 @@ func TestOperationsChanged_whileChecking(t *testing.T) {
 	if got := src.diffRevs[len(src.diffRevs)-1]; got != "commit2" {
 		t.Errorf("Diff() last rev = %q, want commit2 after the dialog closed", got)
 	}
+}
+
+func TestOperationsChanged_observedByTab(t *testing.T) {
+	t.Run("opening a tab first still reloads the rewritten review", func(t *testing.T) {
+		src := tracedSource()
+		m := press(t, loaded(t, src), "tab", "j", "tab", "space")
+		src.op = "op2"
+		src.change.CommitID, src.change.Description = "commit2", "described outside"
+		src.revFiles["commit2"] = []diff.File{mainFile(), readmeFile()}
+
+		m = operationsChanged(t, press(t, m, "2"))
+
+		if src.logCalls != 1 {
+			t.Errorf("Log() calls = %d, want 1", src.logCalls)
+		}
+		assertContains(t, view(press(t, m, "1")), "described outside", "1 hunk selected")
+	})
+
+	t.Run("a tab loaded earlier is refreshed when another tab saw the operation", func(t *testing.T) {
+		src := tracedSource()
+		src.bookmarks = []jj.Bookmark{{Name: "main", CommitID: "parentcommit"}}
+		m := press(t, loaded(t, src), "3", "1")
+		src.op = "op2"
+		src.bookmarks = append(src.bookmarks, jj.Bookmark{Name: "outside", CommitID: "childcommit"})
+		m, showLog := update(t, m, keyMsg("2"))
+		m = press(t, m, "3")
+
+		m = operationsChanged(t, run(t, m, showLog))
+
+		assertContains(t, view(m), "outside")
+	})
+}
+
+func TestOperationsChanged_logCursor(t *testing.T) {
+	rewriteParent := func(src *fakeSource) {
+		src.op = "op2"
+		src.log = logLines()
+		src.log[3].Entry.CommitID = "parentcommit2"
+	}
+
+	t.Run("stays on a rewritten revision", func(t *testing.T) {
+		src := tracedSource()
+		m := press(t, loaded(t, src), "2", "j", "j")
+		rewriteParent(src)
+
+		m = operationsChanged(t, m)
+
+		if got := m.LogCursor(); got != "pqrsparent00" {
+			t.Errorf("LogCursor() = %q, want %q", got, "pqrsparent00")
+		}
+	})
+
+	t.Run("stays on the reviewed revision when the review reloads first", func(t *testing.T) {
+		src := tracedSource()
+		m := press(t, press(t, loaded(t, src), reviewParent()...), "2")
+		rewriteParent(src)
+		rewritten := jj.Change{ChangeID: "pqrsparent00", CommitID: "parentcommit2", Parents: []string{"rootcommit"}}
+		src.revisions[jj.VisibleRevset(jj.ChangeRevset("pqrsparent00"))] = rewritten
+		src.revisions[jj.VisibleCommitRevset("parentcommit2")] = rewritten
+
+		m = operationsChanged(t, m)
+
+		if got := m.LogCursor(); got != "pqrsparent00" {
+			t.Errorf("LogCursor() = %q, want %q", got, "pqrsparent00")
+		}
+	})
+
+	t.Run("keeps a move made while the log refreshes", func(t *testing.T) {
+		src := tracedSource()
+		m := press(t, loaded(t, src), "2", "j")
+		rewriteParent(src)
+		m, check := update(t, m, tui.OperationsChangedMsg{})
+		m, refresh := update(t, m, check())
+		m = press(t, m, "j")
+
+		m = run(t, m, refresh)
+
+		if got := m.LogCursor(); got != "pqrsparent00" {
+			t.Errorf("LogCursor() = %q, want %q", got, "pqrsparent00")
+		}
+	})
+
+	t.Run("keeps a search typed while the log refreshes", func(t *testing.T) {
+		src := tracedSource()
+		m := press(t, loaded(t, src), "2")
+		rewriteParent(src)
+		m, check := update(t, m, tui.OperationsChangedMsg{})
+		m, refresh := update(t, m, check())
+		m = press(t, m, "/", "r")
+
+		m = press(t, run(t, m, refresh), "o")
+
+		assertContains(t, view(m), "ro")
+		if got := m.LogCursor(); got != "wxyzchild000" {
+			t.Errorf("LogCursor() = %q, want %q", got, "wxyzchild000")
+		}
+	})
+
+	t.Run("waits for a squash destination pick", func(t *testing.T) {
+		src := tracedSource()
+		m := press(t, loaded(t, src), "2", "j", "s", "k")
+		rewriteParent(src)
+		logs := src.logCalls
+
+		m = operationsChanged(t, m)
+
+		if src.logCalls != logs || m.LogCursor() != "kxyzabcdefgh" {
+			t.Errorf("Log() calls = %d, LogCursor() = %q, want %d calls and the picked destination", src.logCalls, m.LogCursor(), logs)
+		}
+		assertContains(t, view(m), "into")
+	})
+}
+
+func TestOperationsChanged_tabCursors(t *testing.T) {
+	src := tracedSource()
+	src.bookmarks = []jj.Bookmark{{Name: "main"}, {Name: "old"}}
+	src.ops = []jj.Operation{{ID: "op1", Current: true}, {ID: "op0"}}
+	m := press(t, loaded(t, src), "4", "j", "3", "j")
+	src.op = "op2"
+	src.bookmarks = []jj.Bookmark{{Name: "added"}, {Name: "main"}, {Name: "old"}}
+	src.ops = []jj.Operation{{ID: "op2", Current: true}, {ID: "op1"}, {ID: "op0"}}
+
+	m = press(t, operationsChanged(t, m), "4")
+
+	if got := m.BookmarkCursor(); got != "old" {
+		t.Errorf("BookmarkCursor() = %q, want %q", got, "old")
+	}
+	if got := m.OperationCursor(); got != "op0" {
+		t.Errorf("OperationCursor() = %q, want %q", got, "op0")
+	}
+}
+
+func TestOperationsChanged_movedRepository(t *testing.T) {
+	reviewing := func(t *testing.T) (string, tui.Model) {
+		t.Helper()
+		dir, client := newSplitRepo(t)
+		writeSplitFile(t, dir+"/file.txt", "one\n", 0o644)
+		return dir, press(t, loaded(t, client), "space")
+	}
+
+	t.Run("jj commit reloads the same change, which can still be committed", func(t *testing.T) {
+		dir, m := reviewing(t)
+		runSplitJJ(t, dir, "commit", "-m", "committed outside")
+
+		m = operationsChanged(t, m)
+
+		assertContains(t, view(m), "working copy moved; press @ to review it", "committed outside", "1 hunk selected")
+		m = press(t, m, "c", "ctrl+s")
+		assertContains(t, view(m), "created ", "feat: generated")
+		assertMissing(t, view(m), "out of date")
+	})
+
+	t.Run("jj new with pending edits reloads the same change", func(t *testing.T) {
+		dir, m := reviewing(t)
+		writeSplitFile(t, dir+"/file.txt", "one\ntwo\n", 0o644)
+		runSplitJJ(t, dir, "new", "-m", "next work")
+
+		m = operationsChanged(t, m)
+
+		assertContains(t, view(m), "working copy moved; press @ to review it", "two", "1 line")
+		assertMissing(t, view(m), "next work")
+	})
+
+	t.Run("a file event first does not hide the move", func(t *testing.T) {
+		dir, m := reviewing(t)
+		writeSplitFile(t, dir+"/file.txt", "one\ntwo\n", 0o644)
+		runSplitJJ(t, dir, "new", "-m", "next work")
+
+		m = operationsChanged(t, filesChanged(t, m))
+
+		assertContains(t, view(m), "working copy moved; press @ to review it", "two")
+	})
+
+	t.Run("jj abandon marks the review out of date", func(t *testing.T) {
+		dir, m := reviewing(t)
+		runSplitJJ(t, dir, "abandon")
+
+		m = operationsChanged(t, m)
+
+		assertContains(t, view(m), "working copy moved; review out of date; press @ to review the working copy")
+		if press(t, m, "c").ModalOpen() {
+			t.Error("ModalOpen() = true, want the commit blocked")
+		}
+	})
 }

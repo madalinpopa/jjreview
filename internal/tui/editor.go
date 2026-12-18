@@ -127,8 +127,7 @@ func (m *Model) editChecked(msg editCheckedMsg) tea.Cmd {
 	case m.quitting:
 		return nil
 	case errors.Is(msg.err, jj.ErrNoRevision):
-		m.change.WorkingCopy = false
-		m.status = movedStatus
+		m.workingCopyMoved()
 	case msg.err != nil:
 		m.status = "edit: " + msg.err.Error()
 	default:

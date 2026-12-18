@@ -3,6 +3,8 @@ package logview_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -327,6 +329,94 @@ func TestRestorePosition_success(t *testing.T) {
 
 		if got := m.SelectedChange(); got != "aaaa" {
 			t.Errorf("SelectedChange() = %q, want the head aaaa", got)
+		}
+	})
+}
+
+func TestHoldCursor_success(t *testing.T) {
+	t.Parallel()
+
+	abc := func() []jj.LogLine {
+		return []jj.LogLine{entry("@  ", "aaaa", "c1"), entry("○  ", "bbbb", "c2"), entry("○  ", "cccc", "c3")}
+	}
+	tests := map[string]struct {
+		keys  []string
+		lines []jj.LogLine
+		want  string
+	}{
+		"follows a rewritten change": {
+			keys:  []string{"j"},
+			lines: []jj.LogLine{entry("@  ", "dddd", "c4"), entry("○  ", "aaaa", "c1"), entry("○  ", "bbbb", "c2b"), entry("○  ", "cccc", "c3b")},
+			want:  "c2b",
+		},
+		"keeps the selected copy of a divergent change": {
+			keys:  []string{"j"},
+			lines: []jj.LogLine{entry("@  ", "aaaa", "c1"), entry("○  ", "bbbb", "c2b"), entry("○  ", "bbbb", "c2")},
+			want:  "c2",
+		},
+		"moves to the next revision below a missing change": {
+			keys:  []string{"j"},
+			lines: []jj.LogLine{entry("@  ", "dddd", "c4"), entry("○  ", "aaaa", "c1"), entry("○  ", "cccc", "c3")},
+			want:  "c3",
+		},
+		"moves up when the last change is missing": {
+			keys:  []string{"G"},
+			lines: []jj.LogLine{entry("@  ", "dddd", "c4"), entry("○  ", "aaaa", "c1"), entry("○  ", "bbbb", "c2")},
+			want:  "c2",
+		},
+		"falls back to the head when nothing is left": {
+			keys:  []string{"j"},
+			lines: []jj.LogLine{entry("○  ", "dddd", "c4"), entry("@  ", "eeee", "c1")},
+			want:  "c1",
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			src := &fakeSource{lines: abc()}
+			m := loaded(t, src)
+			for _, k := range tt.keys {
+				m.Key(press(k), env(true))
+			}
+			src.lines = tt.lines
+
+			m.HoldCursor()
+			m.Update(run(t, m.Load()), env(true))
+
+			if _, fx := m.Key(press("enter"), env(true)); fx.Open != tt.want {
+				t.Errorf("Key(enter) opens %q, want %q", fx.Open, tt.want)
+			}
+		})
+	}
+
+	t.Run("keeps the revision on its screen row", func(t *testing.T) {
+		t.Parallel()
+		var lines []jj.LogLine
+		for i := range 40 {
+			id := fmt.Sprintf("rev%02d", i)
+			lines = append(lines, entry("○  ", id, id))
+		}
+		src := &fakeSource{lines: lines}
+		m := loaded(t, src)
+		for range 20 {
+			m.Key(press("j"), env(true))
+			m.KeepVisible(env(true))
+		}
+		for range 3 {
+			m.Key(press("k"), env(true))
+		}
+		row := func() int {
+			m.KeepVisible(env(true))
+			return slices.IndexFunc(strings.Split(m.View(env(true)), "\n"), func(s string) bool { return strings.Contains(s, "rev17") })
+		}
+		before := row()
+		src.lines = append([]jj.LogLine{entry("@  ", "new1", "n1"), entry("○  ", "new2", "n2")}, lines...)
+
+		m.HoldCursor()
+		m.Update(run(t, m.Load()), env(true))
+
+		if got := row(); before < 0 || got != before {
+			t.Errorf("row of rev17 = %d, want %d", got, before)
 		}
 	})
 }

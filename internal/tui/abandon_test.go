@@ -217,7 +217,7 @@ func TestLogAbandon_cancelled(t *testing.T) {
 		m = press(t, m, "a")
 
 		assertMissing(t, view(m), "y abandon ·")
-		m = press(t, run(t, m, refresh), "j", "a")
+		m = press(t, run(t, m, refresh), "a")
 		assertAbandoned(t, src)
 		assertContains(t, view(m), "Abandon wxyzchil childcom")
 	})

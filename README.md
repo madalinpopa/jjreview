@@ -299,8 +299,11 @@ range, search or commit dialog delays the reload until it closes.
 
 jjr also watches for jj operations made outside it, such as `jj new`,
 `jj describe` or `jj git fetch` in another terminal, and refreshes the log, the
-bookmarks, the operations and the reviewed change. When `@` moved to another
-change, the review stays where it is and asks you to press `@`. If jjr cannot
+bookmarks, the operations and the reviewed change. The log cursor stays on the
+selected change, or moves to a nearby one when that change is gone. When `@`
+moved to another change, the review stays on the same change, reloads it if it
+was rewritten, and asks you to press `@`. If the reviewed change is gone, the
+review is marked out of date and cannot be committed. If jjr cannot
 watch the operations, it shows a warning and checks for new ones whenever the
 terminal gains focus.
 

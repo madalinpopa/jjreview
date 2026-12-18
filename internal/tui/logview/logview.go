@@ -166,6 +166,7 @@ type Model struct {
 	cursor    int
 	followed  string
 	keep      Position
+	hold      bool
 	confirm   *confirmation
 	marked    map[string]bool
 	squashing []jj.LogEntry
@@ -321,8 +322,8 @@ func (l *Model) focusNth(n int) {
 }
 
 func (l *Model) Follow(commitID string) {
-	if l.list.Loaded() && l.selectedCommit() == l.followed {
-		l.focus(commitID)
+	if l.list.Loaded() && l.selectedCommit() == l.followed && l.focusWhere(func(e *jj.LogEntry) bool { return e.CommitID == commitID }) {
+		l.followed = commitID
 	}
 }
 
@@ -373,6 +374,26 @@ func (l *Model) RestorePosition(keep Position) {
 	l.keep = keep
 }
 
+func (l *Model) HoldCursor() {
+	l.hold = true
+}
+
+func (l *Model) restoreCursor(shown []jj.LogLine, cursor, offset int) bool {
+	if l.selectedCommit() != shown[cursor].Entry.CommitID {
+		above := slices.Clone(shown[:cursor])
+		slices.Reverse(above)
+		if !slices.ContainsFunc(slices.Concat(shown[cursor:], above), func(line jj.LogLine) bool {
+			return line.Entry != nil && l.focusWhere(func(e *jj.LogEntry) bool { return e.ChangeID == line.Entry.ChangeID })
+		}) {
+			return false
+		}
+	}
+	if l.top > 0 {
+		l.top = max(l.cursorRow(l.rows())-offset, 0)
+	}
+	return true
+}
+
 func (l *Model) Show(env tab.Env) tea.Cmd {
 	if l.list.Due() {
 		return l.Load()
@@ -412,6 +433,7 @@ func (l *Model) Update(msg tea.Msg, env tab.Env) (tea.Cmd, tab.Effect, bool) {
 
 func (l *Model) applyList(msg loadedMsg, env tab.Env) tea.Cmd {
 	before := l.selectedCommit()
+	shown, cursor, offset := l.shown, l.cursor, l.cursorRow(l.rows())-l.top
 	if !l.list.Finish(msg.seq, msg.err) {
 		return nil
 	}
@@ -426,17 +448,21 @@ func (l *Model) applyList(msg loadedMsg, env tab.Env) tea.Cmd {
 	keep := l.keep
 	restore := keep.at > 0 && msg.err == nil && l.cursor == keep.cursor && l.query.Value() == keep.query
 	l.keep = Position{}
+	hold := l.hold && before != ""
+	l.hold = false
 	l.refilter()
 	switch {
 	case restore && keep.change != "" && l.focusWhere(func(e *jj.LogEntry) bool { return e.ChangeID == keep.change }):
 		l.followed = ""
 	case restore:
 		l.focusNth(keep.at)
+	case hold && l.restoreCursor(shown, cursor, offset):
 	case keep.at > 0 && before != "" && l.selectedCommit() == before:
 	default:
 		l.focus(env.Head.CommitID)
 	}
 	if l.list.Stale() && env.Active {
+		l.hold = true
 		return l.Load()
 	}
 	return nil

@@ -110,6 +110,7 @@ func (m *Model) applyRewritten(msg rewrittenMsg) tea.Cmd {
 	}
 	if err := msg.loaded.err; err != nil {
 		m.reloading = false
+		m.loadedAt(msg.loaded.op)
 		m.outdated = true
 		m.change.WorkingCopy = false
 		m.status = joinStatus(status, msg.step.failure(err))

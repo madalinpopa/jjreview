@@ -28,9 +28,13 @@ func load(ctx context.Context, src Source, rev string) tea.Cmd {
 }
 
 func (m *Model) reload() tea.Cmd {
+	m.markStale()
+	return m.reloadReview()
+}
+
+func (m *Model) reloadReview() tea.Cmd {
 	m.reloading = true
 	m.changed = false
-	m.markStale()
 	rev := m.rev
 	if m.target != "" {
 		rev = jj.WorkingCopyRevset(m.target)
@@ -53,9 +57,14 @@ func (m *Model) checkWorkingCopy() tea.Cmd {
 
 func (m *Model) applyWorkingCopy(msg workingCopyMsg) {
 	if msg.moved && msg.commitID == m.targetHead && m.change.WorkingCopy {
-		m.change.WorkingCopy = false
-		m.status = movedStatus
+		m.workingCopyMoved()
 	}
+}
+
+func (m *Model) workingCopyMoved() {
+	m.change.WorkingCopy = false
+	m.status = movedStatus
+	m.opsChanged = true
 }
 
 func fetch(ctx context.Context, src Source, rev string) loadedMsg {
